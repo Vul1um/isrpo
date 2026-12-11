@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Реестр сотрудников · Практическая №24</title>
+<!--
+  Практическая работа №24 «Хранилища и таблицы».
+  Vanilla JS, без зависимостей. Данные хранятся в localStorage.
+  Функции: добавление, сохранение, сортировка по столбцам,
+  поиск по ФИО, удаление (с отменой), редактирование записей.
+-->
+<style>
+  :root{
+    --bg:#f3efe5; --surface:#fffdf7; --paper:#f7f2e4;
+    --ink:#122a23; --muted:#5d6f66; --line:#e2dbc8;
+    --pine:#175243; --pine2:#1f6f54; --teal:#2a8a66;
+    --amber:#e9a13b; --amber-deep:#c77f1d; --amber-soft:#fdf0d7;
+    --red:#c0453e; --red-soft:#fbe9e7;
+    --green:#2f9e6e; --blue:#3a6fd8; --blue-soft:#e9effc;
+    --cream:#f6f1e4;
+    --shadow:0 1px 2px rgba(18,42,35,.06), 0 14px 34px -20px rgba(18,42,35,.35);
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  .hidden{display:none!important}
+  html{scrollbar-color:var(--pine) #e9e2cf;scrollbar-width:thin}
+  body{
+    margin:0;min-height:100vh;color:var(--ink);
+    font:15px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
+    background:
+      radial-gradient(900px 420px at -10% -5%, rgba(23,82,67,.07), transparent 60%),
+      radial-gradient(800px 380px at 108% 12%, rgba(233,161,59,.10), transparent 60%),
+      var(--bg);
+  }
+  body::-webkit-scrollbar{width:12px}
+  body::-webkit-scrollbar-track{background:#e9e2cf}
+  body::-webkit-scrollbar-thumb{background:linear-gradient(180deg,var(--pine2),var(--pine));border-radius:8px;border:3px solid #e9e2cf}
+  ::selection{background:var(--amber);color:var(--ink)}
+  :focus-visible{outline:3px solid rgba(233,161,59,.85);outline-offset:2px}
+  .wrap{max-width:1060px;margin:0 auto;padding:0 20px}
+
+  /* ---------- Шапка ---------- */
+  .top{
+    color:var(--cream);border-bottom:3px solid var(--amber);
+    background:
+      radial-gradient(700px 260px at 88% -40%, rgba(233,161,59,.42), transparent 60%),
+      repeating-linear-gradient(135deg, rgba(255,255,255,.025) 0 2px, transparent 2px 7px),
+      linear-gradient(115deg,#0e3a2e 0%,#175243 45%,#1f6f54 78%,#27835f 100%);
+  }
+  .top-in{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding:22px 0}
+  .brand{display:flex;align-items:center;gap:14px;min-width:0}
+  .logo{flex:none;width:46px;height:46px;border-radius:13px;display:grid;place-items:center;color:#241a06;
+    background:linear-gradient(135deg,#f2b33d,#d98324);box-shadow:0 8px 18px -8px rgba(0,0,0,.55)}
+  h1{margin:0;font:700 26px/1.15 Georgia,"Times New Roman",serif;letter-spacing:.2px}
+  .sub{margin:3px 0 0;font-size:13px;color:rgba(246,241,228,.78)}
+  .storage-pill{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;padding:7px 13px;border-radius:999px;
+    font-size:12.5px;color:var(--cream);background:rgba(9,32,26,.45);border:1px solid rgba(246,241,228,.22)}
+  .storage-pill .dot{width:8px;height:8px;border-radius:50%;background:#4ade80;box-shadow:0 0 8px rgba(74,222,128,.9)}
+  .storage-pill.saved .dot{background:var(--amber);box-shadow:0 0 10px rgba(233,161,59,1);animation:ping .5s ease}
+  .storage-pill.warn .dot{background:#f87171;box-shadow:0 0 8px rgba(248,113,113,.9)}
+  @keyframes ping{0%{transform:scale(1)}50%{transform:scale(1.8)}100%{transform:scale(1)}}
+
+  main{display:grid;gap:18px;padding:26px 0 30px}
+
+  /* ---------- Сводка ---------- */
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+  .stat{display:flex;align-items:center;gap:12px;padding:13px 16px;background:var(--surface);
+    border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);transition:transform .2s}
+  .stat:hover{transform:translateY(-2px)}
+  .chip{flex:none;width:40px;height:40px;border-radius:11px;display:grid;place-items:center}
+  .chip.green{background:rgba(47,158,110,.14);color:#1d7a50}
+  .chip.amber{background:var(--amber-soft);color:var(--amber-deep)}
+  .chip.blue{background:var(--blue-soft);color:#2b57ad}
+  .stat b{display:block;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2}
+  .stat .lbl{font-size:12px;color:var(--muted)}
+
+  /* ---------- Карточки ---------- */
+  .card{position:relative;overflow:hidden;background:var(--surface);border:1px solid var(--line);
+    border-radius:var(--radius);box-shadow:var(--shadow)}
+  .card::before{content:"";position:absolute;inset:0 0 auto 0;height:4px;
+    background:linear-gradient(90deg,var(--pine),var(--teal) 55%,var(--amber))}
+  .form-card{scroll-margin-top:14px}
+  .form-card.editing::before{background:linear-gradient(90deg,var(--amber),#d07f1f)}
+  .card-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 18px 0}
+  .card-head h2{flex:1;min-width:0;margin:0;font-size:16px;overflow-wrap:anywhere}
+  form{padding:14px 18px 18px}
+  .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px 14px}
+  label{display:block;font-size:12.5px;font-weight:600;margin-bottom:6px}
+  label i{font-style:normal;color:var(--amber-deep)}
+  input{width:100%;font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line);
+    border-radius:10px;padding:9px 12px;transition:border-color .15s,box-shadow .15s}
+  input:focus{outline:none;border-color:var(--pine2);box-shadow:0 0 0 3px rgba(31,111,84,.16)}
+  input.invalid{border-color:var(--red);box-shadow:0 0 0 3px rgba(192,69,62,.12)}
+  .err{display:block;min-height:16px;margin-top:4px;font-size:12px;color:var(--red)}
+  .form-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:6px}
+  .hint{margin:0;font-size:12.5px;color:var(--muted)}
+
+  .btn{display:inline-flex;align-items:center;gap:8px;font:inherit;font-weight:700;cursor:pointer;
+    border:none;border-radius:10px;padding:10px 18px;transition:transform .15s,filter .15s}
+  .btn.primary{color:var(--cream);background:linear-gradient(135deg,var(--pine),var(--pine2));
+    box-shadow:0 6px 16px -8px rgba(23,82,67,.7)}
+  .btn.primary:hover{filter:brightness(1.1);transform:translateY(-1px)}
+  .btn.primary:active{transform:none}
+  .form-card.editing .btn.primary{color:#241a06;background:linear-gradient(135deg,#e9a13b,#d07f1f);
+    box-shadow:0 6px 16px -8px rgba(208,127,31,.8)}
+  .ghost{font:inherit;font-size:13px;color:var(--muted);background:transparent;border:1px solid var(--line);
+    border-radius:9px;padding:7px 12px;cursor:pointer;transition:.15s}
+  .ghost:hover{color:var(--ink);border-color:var(--muted)}
+
+  /* ---------- Панель и таблица ---------- */
+  .toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:16px 18px 12px}
+  .search{position:relative;flex:1;min-width:220px;max-width:380px}
+  .search>svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+  .search input{padding-left:36px;padding-right:34px}
+  .clear{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:24px;height:24px;border:none;
+    border-radius:7px;background:transparent;color:var(--muted);font-size:17px;line-height:1;cursor:pointer}
+  .clear:hover{background:var(--paper);color:var(--ink)}
+  .count{font-size:13px;color:var(--muted);white-space:nowrap}
+
+  .table-wrap{max-height:460px;overflow:auto;border-top:1px solid var(--line);
+    scrollbar-width:thin;scrollbar-color:var(--pine) #ece5d2}
+  .table-wrap::-webkit-scrollbar{width:10px;height:10px}
+  .table-wrap::-webkit-scrollbar-track{background:#ece5d2}
+  .table-wrap::-webkit-scrollbar-thumb{background:linear-gradient(180deg,var(--pine2),var(--pine));
+    border-radius:8px;border:2px solid #ece5d2}
+  .table-wrap::-webkit-scrollbar-thumb:hover{background:var(--teal)}
+  .table-wrap::-webkit-scrollbar-corner{background:#ece5d2}
+
+  table{width:100%;min-width:680px;border-collapse:separate;border-spacing:0;font-size:14px}
+  thead th{position:sticky;top:0;z-index:2;text-align:left;white-space:nowrap;padding:10px 14px;
+    font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--cream);
+    background:linear-gradient(180deg,#1a5a49,#175243);box-shadow:inset 0 -2px 0 var(--amber)}
+  th.sortable{padding:0}
+  .th-btn{display:flex;align-items:center;gap:7px;width:100%;padding:10px 14px;background:none;border:none;
+    color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit;cursor:pointer}
+  .th-btn:hover{background:rgba(255,255,255,.08)}
+  .th-btn .arrow{font-size:10px;opacity:.5}
+  .th-btn.active .arrow{opacity:1;color:var(--amber)}
+  th.right{text-align:right}
+  th.right .th-btn{justify-content:flex-end}
+  th.actions{text-align:right}
+
+  tbody td{padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+  tbody tr:nth-child(even){background:rgba(23,82,67,.035)}
+  tbody tr:hover{background:#f6efdd}
+  tbody tr.editing{background:var(--amber-soft);box-shadow:inset 3px 0 0 var(--amber)}
+  tbody tr.flash{animation:flashRow 1.3s ease-out}
+  @keyframes flashRow{0%{background:#ffe2a8}100%{background:transparent}}
+  td.num{width:52px;color:var(--muted);font-variant-numeric:tabular-nums}
+  td.name{font-weight:600}
+  td.salary{text-align:right;white-space:nowrap;font-weight:700;color:var(--pine);font-variant-numeric:tabular-nums}
+  td.actions{width:104px;text-align:right;white-space:nowrap}
+  .pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12.5px;white-space:nowrap;
+    background:var(--blue-soft);color:#2b57ad;border:1px solid rgba(58,111,216,.25)}
+  mark{background:#f5c76a;color:var(--ink);border-radius:3px;padding:0 2px}
+  .icon-btn{width:32px;height:32px;border:none;border-radius:9px;display:inline-grid;place-items:center;
+    cursor:pointer;vertical-align:middle;transition:.15s}
+  .icon-btn+.icon-btn{margin-left:6px}
+  .icon-btn.edit{background:var(--amber-soft);color:#9a6a15}
+  .icon-btn.edit:hover{background:var(--amber);color:#241a06;transform:translateY(-1px)}
+  .icon-btn.del{background:var(--red-soft);color:var(--red)}
+  .icon-btn.del:hover{background:var(--red);color:#fff;transform:translateY(-1px)}
+
+  .empty{padding:44px 20px;text-align:center;color:var(--muted)}
+  .e-icon{width:56px;height:56px;margin:0 auto 12px;border-radius:50%;display:grid;place-items:center;
+    background:var(--paper);color:var(--pine2)}
+  .empty b{display:block;font-size:16px;color:var(--ink);margin-bottom:4px}
+  .empty p{margin:0;font-size:13.5px}
+
+  .foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;
+    padding:2px 2px 10px;font-size:12.5px;color:var(--muted)}
+  code{background:var(--amber-soft);border:1px solid #eeddb8;color:#7a5410;padding:1px 6px;border-radius:6px;font-size:11.5px}
+  .link{background:none;border:none;padding:0;font:inherit;font-size:12.5px;color:var(--pine2);
+    cursor:pointer;text-decoration:underline dotted}
+  .link:hover{color:var(--pine)}
+
+  /* ---------- Уведомление ---------- */
+  .toast{position:fixed;right:20px;bottom:20px;z-index:60;display:flex;align-items:center;gap:10px;
+    max-width:min(430px,calc(100vw - 32px));padding:12px 16px;border-radius:12px;font-size:14px;
+    background:var(--ink);color:var(--cream);box-shadow:0 18px 40px -12px rgba(18,42,35,.6);
+    opacity:0;transform:translateY(14px);pointer-events:none;transition:opacity .25s,transform .25s}
+  .toast.show{opacity:1;transform:none;pointer-events:auto}
+  .t-dot{flex:none;width:9px;height:9px;border-radius:50%;background:#4ade80}
+  .toast.del .t-dot{background:#f08a84}
+  .t-msg{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .t-act{flex:none;border:none;border-radius:8px;padding:6px 12px;font-weight:700;font-size:13px;
+    background:var(--amber);color:#241a06;cursor:pointer}
+  .t-act:hover{filter:brightness(1.08)}
+
+  /* ---------- Появление ---------- */
+  .rise{animation:rise .55s cubic-bezier(.2,.7,.25,1) both}
+  .d1{animation-delay:.05s}.d2{animation-delay:.13s}.d3{animation-delay:.21s}.d4{animation-delay:.3s}
+  @keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+
+  @media (max-width:760px){
+    h1{font-size:22px}
+    .top-in{padding:18px 0}
+    .form-foot .btn{width:100%;justify-content:center}
+    .toast{left:16px;right:16px;bottom:16px;max-width:none}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none!important;transition:none!important}
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-in">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.6a3 3 0 0 1 0 5.8"/><path d="M17.5 14.6c2.4.7 4 2.6 4 5.4"/></svg>
+      </div>
+      <div>
+        <h1>Реестр сотрудников</h1>
+        <p class="sub">Практическая №24 · хранилища и таблицы · localStorage</p>
+      </div>
+    </div>
+    <div class="storage-pill" id="storagePill"><span class="dot"></span><span id="storageText">localStorage</span></div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="stats rise d1" aria-label="Сводка">
+    <div class="stat">
+      <div class="chip green" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.6a3 3 0 0 1 0 5.8"/><path d="M17.5 14.6c2.4.7 4 2.6 4 5.4"/></svg></div>
+      <div><b id="statCount">0</b><span class="lbl">сотрудников в реестре</span></div>
+    </div>
+    <div class="stat">
+      <div class="chip amber" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01"/><path d="M18 12h.01"/></svg></div>
+      <div><b id="statPayroll">0 ₽</b><span class="lbl">фонд зарплаты / мес</span></div>
+    </div>
+    <div class="stat">
+      <div class="chip blue" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M8 3v4"/><path d="M16 3v4"/></svg></div>
+      <div><b id="statAge">—</b><span class="lbl">средний возраст</span></div>
+    </div>
+  </section>
+
+  <section class="card form-card rise d2" id="formCard">
+    <div class="card-head">
+      <h2 id="formTitle">Новая запись</h2>
+      <button type="button" class="ghost" id="cancelEdit" hidden>Отменить (Esc)</button>
+    </div>
+    <form id="empForm" novalidate autocomplete="off">
+      <div class="fields">
+        <div class="field">
+          <label for="fName">ФИО <i>*</i></label>
+          <input id="fName" type="text" placeholder="Иванов Иван Иванович" maxlength="80">
+          <small class="err" id="err-fName"></small>
+        </div>
+        <div class="field">
+          <label for="fAge">Возраст <i>*</i></label>
+          <input id="fAge" type="number" min="16" max="99" step="1" inputmode="numeric" placeholder="30">
+          <small class="err" id="err-fAge"></small>
+        </div>
+        <div class="field">
+          <label for="fPos">Должность <i>*</i></label>
+          <input id="fPos" type="text" list="positions" placeholder="Бухгалтер" maxlength="60">
+          <small class="err" id="err-fPos"></small>
+        </div>
+        <div class="field">
+          <label for="fSalary">Зарплата, ₽ <i>*</i></label>
+          <input id="fSalary" type="number" min="0" step="1000" inputmode="numeric" placeholder="80000">
+          <small class="err" id="err-fSalary"></small>
+        </div>
+      </div>
+      <datalist id="positions">
+        <option value="HR-менеджер"></option>
+        <option value="Бухгалтер"></option>
+        <option value="Ведущий разработчик"></option>
+        <option value="UX-дизайнер"></option>
+        <option value="Аналитик"></option>
+        <option value="Тестировщик"></option>
+        <option value="Менеджер по продажам"></option>
+        <option value="Руководитель отдела"></option>
+        <option value="Системный администратор"></option>
+      </datalist>
+      <div class="form-foot">
+        <p class="hint">Запись сохранится в localStorage и сразу появится в таблице.</p>
+        <button type="submit" class="btn primary" id="submitBtn">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+          <span id="submitLabel">Добавить запись</span>
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card table-card rise d3">
+    <div class="toolbar">
+      <div class="search">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="search" type="text" placeholder="Поиск по ФИО…" aria-label="Поиск по ФИО">
+        <button type="button" class="clear" id="clearSearch" hidden aria-label="Очистить поиск">×</button>
+      </div>
+      <span class="count" id="countInfo"></span>
+    </div>
+    <div class="table-wrap" id="tableWrap">
+      <table>
+        <thead id="thead">
+          <tr>
+            <th class="num" scope="col">№</th>
+            <th class="sortable" scope="col" aria-sort="none"><button type="button" class="th-btn" data-sort="name">ФИО <span class="arrow">↕</span></button></th>
+            <th class="sortable" scope="col" aria-sort="none"><button type="button" class="th-btn" data-sort="age">Возраст <span class="arrow">↕</span></button></th>
+            <th class="sortable" scope="col" aria-sort="none"><button type="button" class="th-btn" data-sort="position">Должность <span class="arrow">↕</span></button></th>
+            <th class="sortable right" scope="col" aria-sort="none"><button type="button" class="th-btn" data-sort="salary">Зарплата <span class="arrow">↕</span></button></th>
+            <th class="actions" scope="col">Действия</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <div class="empty hidden" id="empty">
+      <div class="e-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.6a3 3 0 0 1 0 5.8"/><path d="M17.5 14.6c2.4.7 4 2.6 4 5.4"/></svg></div>
+      <b id="emptyTitle"></b>
+      <p id="emptyText"></p>
+    </div>
+  </section>
+
+  <footer class="foot rise d4">
+    <span>Данные хранятся в <code>localStorage</code> · ключ <code>pr24.employees.v1</code> · без сервера</span>
+    <button type="button" class="link" id="resetDemo">Восстановить демо-данные</button>
+  </footer>
+
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite">
+  <span class="t-dot"></span>
+  <span class="t-msg" id="toastMsg"></span>
+  <button type="button" class="t-act" id="toastAct" hidden>Отменить</button>
+</div>
+
+<script>
+'use strict';
+
+/* ================= Состояние и хранилище ================= */
+const KEY = 'pr24.employees.v1';
+let storageOk = true;
+
+const uid = () => (window.crypto && crypto.randomUUID)
+  ? crypto.randomUUID()
+  : 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9);
+
+function seed(){
+  return [
+    { id: uid(), name: 'Смирнова Анна Владимировна',   age: 34, position: 'HR-менеджер',                salary: 85000  },
+    { id: uid(), name: 'Козлов Дмитрий Игоревич',      age: 41, position: 'Ведущий разработчик',        salary: 190000 },
+    { id: uid(), name: 'Ахметова Лейсан Ринатовна',    age: 28, position: 'UX-дизайнер',                salary: 120000 },
+    { id: uid(), name: 'Никитин Павел Сергеевич',      age: 52, position: 'Главный бухгалтер',          salary: 145000 },
+    { id: uid(), name: 'Фёдорова Мария Андреевна',     age: 23, position: 'Стажёр-аналитик',            salary: 55000  },
+    { id: uid(), name: 'Орлов Максим Петрович',        age: 37, position: 'Руководитель отдела продаж', salary: 135000 }
+  ];
+}
+
+const validRec = e => e && typeof e.id === 'string' && typeof e.name === 'string'
+  && typeof e.position === 'string' && isFinite(e.age) && isFinite(e.salary);
+
+function load(){
+  let raw = null;
+  try { raw = localStorage.getItem(KEY); }
+  catch { storageOk = false; return seed(); }
+  if (raw === null){                       // первый запуск — демо-данные
+    const s = seed();
+    try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { storageOk = false; }
+    return s;
+  }
+  try {
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr.filter(validRec) : [];
+  } catch { return []; }
+}
+
+function persist(){
+  try {
+    localStorage.setItem(KEY, JSON.stringify(employees));
+    storageOk = true;
+    pillSaved();
+  } catch {
+    storageOk = false;
+    storagePill.classList.add('warn');
+    storageText.textContent = 'хранилище недоступно';
+  }
+}
+
+let employees  = load();
+let sort       = { key: null, dir: 1 };    // null — порядок добавления
+let query      = '';
+let editingId  = null;
+let flashId    = null;
+let lastDeleted = null;                    // { rec, idx } для отмены удаления
+
+/* ================= DOM ================= */
+const $ = id => document.getElementById(id);
+const storagePill = $('storagePill'), storageText = $('storageText');
+const statCount = $('statCount'), statPayroll = $('statPayroll'), statAge = $('statAge');
+const formCard = $('formCard'), formTitle = $('formTitle'), cancelEdit = $('cancelEdit');
+const empForm = $('empForm'), submitLabel = $('submitLabel');
+const fName = $('fName'), fAge = $('fAge'), fPos = $('fPos'), fSalary = $('fSalary');
+const fields = [fName, fAge, fPos, fSalary];
+const search = $('search'), clearSearch = $('clearSearch'), countInfo = $('countInfo');
+const thead = $('thead'), tbody = $('tbody'), tableWrap = $('tableWrap');
+const empty = $('empty'), emptyTitle = $('emptyTitle'), emptyText = $('emptyText');
+const toast = $('toast'), toastMsg = $('toastMsg'), toastAct = $('toastAct');
+
+const fmt = new Intl.NumberFormat('ru-RU');
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const ICONS = {
+  edit:  '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>'
+};
+
+/* ================= Вспомогательные ================= */
+const esc = s => String(s).replace(/[&<>"']/g, c =>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function plural(n, f){
+  const a = n % 10, b = n % 100;
+  if (a === 1 && b !== 11) return f[0];
+  if (a >= 2 && a <= 4 && (b < 12 || b > 14)) return f[1];
+  return f[2];
+}
+
+function hl(name){                          // подсветка совпадения в ФИО
+  const q = query.trim().toLowerCase();
+  if (!q) return esc(name);
+  const i = name.toLowerCase().indexOf(q);
+  if (i < 0) return esc(name);
+  return esc(name.slice(0, i)) + '<mark>' + esc(name.slice(i, i + q.length)) + '</mark>' + esc(name.slice(i + q.length));
+}
+
+let pillTimer = null;
+function pillIdle(){
+  storagePill.classList.remove('saved');
+  storagePill.classList.toggle('warn', !storageOk);
+  storageText.textContent = storageOk
+    ? 'localStorage · ' + employees.length + ' ' + plural(employees.length, ['запись','записи','записей'])
+    : 'localStorage недоступен';
+}
+function pillSaved(){
+  clearTimeout(pillTimer);
+  storagePill.classList.remove('warn');
+  storagePill.classList.add('saved');
+  storageText.textContent = 'Сохранено ✓';
+  pillTimer = setTimeout(pillIdle, 1400);
+}
+
+let toastTimer = null;
+function showToast(msg, kind, withUndo){
+  toastMsg.textContent = msg;
+  toast.className = 'toast show ' + (kind || 'ok');
+  toastAct.hidden = !withUndo;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, withUndo ? 6000 : 3200);
+}
+function hideToast(){ toast.classList.remove('show'); }
+
+/* ================= Отрисовка ================= */
+function rowHtml(e, i){
+  const cls = [e.id === editingId ? 'editing' : '', e.id === flashId ? 'flash' : ''].filter(Boolean).join(' ');
+  return '<tr class="' + cls + '" data-id="' + e.id + '">'
+    + '<td class="num">' + (i + 1) + '</td>'
+    + '<td class="name">' + hl(e.name) + '</td>'
+    + '<td>' + e.age + '</td>'
+    + '<td><span class="pill">' + esc(e.position) + '</span></td>'
+    + '<td class="salary">' + fmt.format(e.salary) + ' ₽</td>'
+    + '<td class="actions">'
+    +   '<button type="button" class="icon-btn edit" data-act="edit" title="Редактировать" aria-label="Редактировать ' + esc(e.name) + '">' + ICONS.edit + '</button>'
+    +   '<button type="button" class="icon-btn del" data-act="del" title="Удалить" aria-label="Удалить ' + esc(e.name) + '">' + ICONS.trash + '</button>'
+    + '</td></tr>';
+}
+
+function render(){
+  const q = query.trim().toLowerCase();
+  let rows = employees.filter(e => e.name.toLowerCase().includes(q));   // поиск по ФИО
+  if (sort.key){                                                        // сортировка
+    const k = sort.key, d = sort.dir;
+    rows = rows.slice().sort((a, b) => {
+      const r = (k === 'age' || k === 'salary')
+        ? a[k] - b[k]
+        : String(a[k]).localeCompare(String(b[k]), 'ru');
+      return r * d;
+    });
+  }
+  tbody.innerHTML = rows.map(rowHtml).join('');
+
+  thead.querySelectorAll('button[data-sort]').forEach(b => {
+    const active = b.dataset.sort === sort.key;
+    b.classList.toggle('active', active);
+    b.querySelector('.arrow').textContent = active ? (sort.dir === 1 ? '▲' : '▼') : '↕';
+    b.closest('th').setAttribute('aria-sort', active ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none');
+  });
+
+  const isEmpty = rows.length === 0;
+  tableWrap.classList.toggle('hidden', isEmpty);
+  empty.classList.toggle('hidden', !isEmpty);
+  if (isEmpty){
+    if (employees.length === 0){
+      emptyTitle.textContent = 'Реестр пуст';
+      emptyText.textContent  = 'Добавьте первую запись через форму выше — она сохранится в localStorage.';
+    } else {
+      emptyTitle.textContent = 'Ничего не найдено';
+      emptyText.textContent  = 'По запросу «' + query.trim() + '» совпадений в ФИО нет.';
+    }
+  }
+
+  countInfo.textContent = q
+    ? 'Найдено: ' + rows.length + ' из ' + employees.length
+    : employees.length + ' ' + plural(employees.length, ['запись','записи','записей']);
+  clearSearch.hidden = !query;
+
+  statCount.textContent = employees.length;
+  statPayroll.textContent = fmt.format(employees.reduce((s, e) => s + e.salary, 0)) + ' ₽';
+  statAge.textContent = employees.length
+    ? (employees.reduce((s, e) => s + e.age, 0) / employees.length).toLocaleString('ru-RU', { maximumFractionDigits: 1 })
+    : '—';
+
+  flashId = null;
+}
+
+/* ================= Форма: добавление и редактирование ================= */
+function setErr(el, msg){ el.classList.add('invalid'); $('err-' + el.id).textContent = msg; }
+function clearErr(el){ el.classList.remove('invalid'); $('err-' + el.id).textContent = ''; }
+
+function validate(d){
+  let ok = true, first = null;
+  const fail = (el, m) => { setErr(el, m); ok = false; first = first || el; };
+  if (d.name.length < 3) fail(fName, 'Укажите ФИО — минимум 3 символа.');
+  if (fAge.value.trim() === '' || !Number.isInteger(d.age) || d.age < 16 || d.age > 99) fail(fAge, 'Целое число от 16 до 99.');
+  if (d.position.length < 2) fail(fPos, 'Укажите должность.');
+  if (fSalary.value.trim() === '' || !isFinite(d.salary) || d.salary < 0) fail(fSalary, 'Число, не меньше 0.');
+  if (first) first.focus();
+  return ok;
+}
+
+function exitEdit(){
+  editingId = null;
+  formCard.classList.remove('editing');
+  formTitle.textContent = 'Новая запись';
+  submitLabel.textContent = 'Добавить запись';
+  cancelEdit.hidden = true;
+  empForm.reset();
+  fields.forEach(clearErr);
+}
+
+function startEdit(id){
+  const rec = employees.find(e => e.id === id);
+  if (!rec) return;
+  editingId = id;
+  fName.value = rec.name; fAge.value = rec.age; fPos.value = rec.position; fSalary.value = rec.salary;
+  fields.forEach(clearErr);
+  formCard.classList.add('editing');
+  formTitle.textContent = 'Редактирование · ' + rec.name;
+  submitLabel.textContent = 'Сохранить изменения';
+  cancelEdit.hidden = false;
+  render();
+  formCard.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest' });
+  fName.focus({ preventScroll: true });
+}
+
+empForm.addEventListener('submit', ev => {
+  ev.preventDefault();
+  const d = {
+    name:     fName.value.trim().replace(/\s+/g, ' '),
+    age:      Number(fAge.value),
+    position: fPos.value.trim().replace(/\s+/g, ' '),
+    salary:   Number(fSalary.value)
+  };
+  fields.forEach(clearErr);
+  if (!validate(d)) return;
+
+  if (editingId){
+    const rec = employees.find(e => e.id === editingId);
+    if (!rec){ exitEdit(); render(); showToast('Запись не найдена', 'del'); return; }
+    Object.assign(rec, d);
+    flashId = rec.id;
+    exitEdit();
+    showToast('Изменения сохранены', 'ok');
+  } else {
+    const rec = { id: uid(), ...d };
+    employees.push(rec);
+    flashId = rec.id;
+    empForm.reset();
+    showToast('Запись добавлена', 'ok');
+    fName.focus();
+  }
+  persist();
+  render();
+});
+
+fields.forEach(el => el.addEventListener('input', () => clearErr(el)));
+cancelEdit.addEventListener('click', () => { exitEdit(); render(); });
+
+/* ================= Удаление и отмена ================= */
+function removeRecord(id){
+  const idx = employees.findIndex(e => e.id === id);
+  if (idx < 0) return;
+  const rec = employees[idx];
+  lastDeleted = { rec, idx };
+  employees.splice(idx, 1);
+  if (editingId === id) exitEdit();
+  persist();
+  render();
+  showToast('Удалено: ' + rec.name, 'del', true);
+}
+
+function undoDelete(){
+  if (!lastDeleted) return;
+  const { rec, idx } = lastDeleted;
+  lastDeleted = null;
+  employees.splice(Math.min(idx, employees.length), 0, rec);
+  flashId = rec.id;
+  persist();
+  render();
+  showToast('Запись восстановлена', 'ok');
+}
+toastAct.addEventListener('click', undoDelete);
+
+tbody.addEventListener('click', ev => {
+  const btn = ev.target.closest('button[data-act]');
+  if (!btn) return;
+  const id = btn.closest('tr').dataset.id;
+  if (btn.dataset.act === 'edit') startEdit(id); else removeRecord(id);
+});
+
+/* ================= Сортировка и поиск ================= */
+thead.addEventListener('click', ev => {
+  const b = ev.target.closest('button[data-sort]');
+  if (!b) return;
+  const k = b.dataset.sort;
+  if (sort.key === k) sort.dir *= -1; else { sort.key = k; sort.dir = 1; }
+  render();
+});
+
+search.addEventListener('input', () => { query = search.value; render(); });
+clearSearch.addEventListener('click', () => { search.value = ''; query = ''; render(); search.focus(); });
+
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (editingId){ exitEdit(); render(); }
+  else if (document.activeElement === search && search.value){ search.value = ''; query = ''; render(); }
+});
+
+/* ================= Синхронизация между вкладками ================= */
+window.addEventListener('storage', e => {
+  if (e.key !== KEY) return;
+  employees = load();
+  if (editingId && !employees.some(x => x.id === editingId)) exitEdit();
+  render();
+  pillIdle();
+});
+
+/* ================= Демо-данные ================= */
+$('resetDemo').addEventListener('click', () => {
+  if (!confirm('Заменить текущие данные демонстрационным набором? Текущие записи будут потеряны.')) return;
+  employees = seed();
+  lastDeleted = null;
+  exitEdit();
+  search.value = ''; query = '';
+  persist();
+  render();
+  showToast('Демо-данные восстановлены', 'ok');
+});
+
+/* ================= Старт ================= */
+render();
+pillIdle();
+</script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "name": "sprintlab-26-27",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Практическая №26 — Менеджер задач на Alpine.js. Практическая №27 — Users REST API на Node.js/Express.",
+  "main": "server.js",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "joi": "^17.13.3",
+    "morgan": "^1.10.0",
+    "swagger-ui-express": "^5.0.1"
+  }
+}

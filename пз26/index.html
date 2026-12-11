@@ -1,0 +1,1861 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>СпринтЛаб · Менеджер задач (Alpine.js) и Users API (Express)</title>
+<meta name="description" content="Практическая №26 — менеджер задач на Alpine.js: CRUD, фильтры, поиск, localStorage, валидация, анимации. Практическая №27 — Users REST API на Node.js и Express.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%237C5CFF'/%3E%3Cpath d='M9 17l5 5 9-12' stroke='%23fff' stroke-width='3.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;900&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.9/dist/cdn.min.js"></script>
+<style>
+/* ══════════ палитра: чернильный индиго + электрические акценты dev-инструментов ══════════ */
+:root{
+  --bg0:#07091A; --bg1:#0C1026; --surface:#121736; --surface2:#181E42; --console:#05071A;
+  --line:rgba(139,146,255,.16); --line2:rgba(139,146,255,.34);
+  --text:#EAECFF; --muted:#9AA0C7; --scrim:rgba(4,6,18,.68);
+  --vio:#7C5CFF; --vio2:#A78BFA; --blue:#5B8CFF; --cyan:#2DD4FF; --lime:#A8E63C;
+  --amber:#FFB224; --red:#FF4D6D; --mag:#F06CFF; --slate:#8B93B8;
+  --vio-ink:#B9A6FF; --blue-ink:#8FB2FF; --cyan-ink:#5FDCFF; --lime-ink:#B9F061;
+  --amber-ink:#FFC65C; --red-ink:#FF7A93; --mag-ink:#F5A0FF; --slate-ink:#AAB1D4;
+  --grad-btn:linear-gradient(135deg,#8A63FF,#6D5CFF 55%,#5A6BFF);
+  --grad-danger:linear-gradient(135deg,#E14D6B,#C22646);
+  --grad-lime:linear-gradient(135deg,#B9F061,#8FD32A);
+  --shadow:0 14px 40px rgba(2,4,14,.5);
+  --ring:0 0 0 3px rgba(124,92,255,.28);
+  --fd:'Unbounded',sans-serif; --fb:'Manrope',sans-serif; --fm:'JetBrains Mono',monospace;
+}
+[data-theme="light"]{
+  --bg0:#F1F0FA; --bg1:#E8E7F6; --surface:#FFFFFF; --surface2:#F4F3FC; --console:#0B0E24;
+  --line:rgba(38,42,88,.14); --line2:rgba(38,42,88,.32);
+  --text:#171A33; --muted:#575D85; --scrim:rgba(23,26,51,.42);
+  --vio:#6A55E8; --vio2:#7C5CFF; --blue:#3D6FE0; --cyan:#0E9CC9; --lime:#69A814;
+  --amber:#C77E00; --red:#DB2A50; --mag:#B13AD1; --slate:#6B7295;
+  --vio-ink:#5A46D6; --blue-ink:#2E56B8; --cyan-ink:#077A9E; --lime-ink:#48760A;
+  --amber-ink:#8A5800; --red-ink:#C21E42; --mag-ink:#9326B0; --slate-ink:#545B7E;
+  --shadow:0 12px 32px rgba(38,42,88,.13);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--fb);background:var(--bg0);color:var(--text);font-size:15px;line-height:1.5;min-height:100vh;overflow-x:hidden;transition:background .35s,color .35s}
+::selection{background:rgba(124,92,255,.4)}
+[x-cloak]{display:none!important}
+*{scrollbar-width:thin;scrollbar-color:var(--vio) var(--bg1)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:var(--bg1)}
+::-webkit-scrollbar-thumb{background:linear-gradient(180deg,var(--vio),var(--blue));border-radius:8px;border:2px solid var(--bg1)}
+::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,var(--vio2),var(--cyan))}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px;border-radius:6px}
+button,input,select,textarea{font:inherit;color:inherit}
+
+/* ══════════ фон ══════════ */
+.bg-grid{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.3;
+  background:repeating-linear-gradient(0deg,transparent 0 47px,var(--line) 47px 48px),repeating-linear-gradient(90deg,transparent 0 47px,var(--line) 47px 48px);
+  -webkit-mask-image:radial-gradient(ellipse 95% 70% at 50% 0%,#000 25%,transparent 100%);mask-image:radial-gradient(ellipse 95% 70% at 50% 0%,#000 25%,transparent 100%)}
+.orbs{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.orb{position:absolute;border-radius:50%;filter:blur(90px);opacity:.5}
+.o1{width:56vw;height:56vw;left:-18vw;top:-24vw;background:radial-gradient(circle,rgba(124,92,255,.55),transparent 65%);animation:d1 30s ease-in-out infinite alternate}
+.o2{width:44vw;height:44vw;right:-16vw;top:4vh;background:radial-gradient(circle,rgba(45,212,255,.32),transparent 65%);animation:d2 36s ease-in-out infinite alternate}
+.o3{width:40vw;height:40vw;left:24vw;bottom:-24vw;background:radial-gradient(circle,rgba(168,230,60,.2),transparent 65%);animation:d3 42s ease-in-out infinite alternate}
+[data-theme="light"] .orb{opacity:.42;filter:blur(100px)}
+@keyframes d1{to{transform:translate(9vw,7vh) scale(1.12)}}
+@keyframes d2{to{transform:translate(-7vw,10vh) scale(.92)}}
+@keyframes d3{to{transform:translate(6vw,-8vh) scale(1.15)}}
+.grain{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.05;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+/* ══════════ шапка ══════════ */
+.topbar{position:fixed;top:0;left:0;right:0;z-index:50;height:64px;border-bottom:1px solid var(--line);
+  background:color-mix(in srgb,var(--bg0) 76%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.topbar::after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:1px;opacity:.55;
+  background:linear-gradient(90deg,transparent,var(--vio) 28%,var(--cyan) 62%,transparent)}
+.topin{max-width:1440px;margin:0 auto;height:100%;display:flex;align-items:center;gap:16px;padding:0 22px}
+.brand{display:flex;align-items:center;gap:11px;flex-shrink:0}
+.mark{width:34px;height:34px;border-radius:10px;background:var(--grad-btn);display:grid;place-items:center;box-shadow:0 6px 18px rgba(124,92,255,.45)}
+.mark svg{width:19px;height:19px;stroke:#fff}
+.bname{font-family:var(--fd);font-weight:900;font-size:15px;letter-spacing:.04em}
+.bname em{font-style:normal;background:linear-gradient(90deg,var(--vio2),var(--cyan));-webkit-background-clip:text;background-clip:text;color:transparent}
+.bsub{font-family:var(--fm);font-size:9.5px;color:var(--muted);letter-spacing:.08em;margin-top:1px}
+.nav{display:flex;gap:4px;margin-left:6px;overflow-x:auto;scrollbar-width:none}
+.nav::-webkit-scrollbar{display:none}
+.navb{position:relative;display:flex;align-items:center;gap:7px;padding:9px 14px;border:none;background:none;color:var(--muted);font-weight:700;font-size:13.5px;border-radius:11px;cursor:pointer;white-space:nowrap;transition:.2s}
+.navb svg{width:16px;height:16px}
+.navb:hover{color:var(--text);background:color-mix(in srgb,var(--surface2) 70%,transparent)}
+.navb.active{color:var(--text);background:var(--surface2)}
+.navb.active::after{content:'';position:absolute;left:14px;right:14px;bottom:2px;height:2.5px;border-radius:2px;background:linear-gradient(90deg,var(--vio),var(--cyan))}
+.nnum{font-family:var(--fm);font-size:9.5px;font-weight:700;padding:2px 5px;border-radius:6px;background:color-mix(in srgb,var(--vio) 22%,transparent);color:var(--vio-ink)}
+.topact{margin-left:auto;display:flex;align-items:center;gap:8px;flex-shrink:0}
+.mode{display:flex;align-items:center;gap:7px;font-family:var(--fm);font-size:10.5px;font-weight:600;color:var(--muted);padding:6px 11px;border:1px solid var(--line);border-radius:99px;background:color-mix(in srgb,var(--surface) 60%,transparent)}
+.mdot{width:7px;height:7px;border-radius:50%;background:var(--slate)}
+.mdot.live{background:var(--lime);box-shadow:0 0 8px var(--lime);animation:pulse 2s infinite}
+.mdot.embedded{background:var(--amber);box-shadow:0 0 8px var(--amber)}
+.mdot.checking{background:var(--cyan);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.4}}
+.ibtn{width:37px;height:37px;border-radius:11px;border:1px solid var(--line);background:color-mix(in srgb,var(--surface) 70%,transparent);color:var(--muted);display:grid;place-items:center;cursor:pointer;transition:.2s}
+.ibtn svg{width:17px;height:17px}
+.ibtn:hover{color:var(--text);border-color:var(--line2);transform:translateY(-1px)}
+.ibtn.on{color:var(--lime-ink);border-color:color-mix(in srgb,var(--lime) 40%,transparent)}
+
+/* ══════════ каркас ══════════ */
+.main{position:relative;z-index:2;max-width:1440px;margin:0 auto;padding:94px 22px 34px;min-height:calc(100vh - 70px)}
+.panel{min-height:58vh}
+.phead{display:flex;flex-wrap:wrap;align-items:flex-end;gap:18px;margin-bottom:20px}
+.eyebrow{font-family:var(--fm);font-size:11px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--cyan-ink);margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.eyebrow::before{content:'';width:22px;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--vio),var(--cyan))}
+.h1{font-family:var(--fd);font-weight:900;font-size:clamp(24px,3.4vw,40px);line-height:1.12;letter-spacing:-.01em}
+.h1 .g{background:linear-gradient(92deg,var(--vio2) 8%,var(--cyan) 52%,var(--lime) 104%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--muted);font-size:14px;max-width:600px;margin-top:8px}
+.badges{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto;align-items:center}
+.badge{display:inline-flex;align-items:center;gap:6px;font-family:var(--fm);font-size:11px;font-weight:700;padding:5px 11px;border-radius:99px;border:1px solid}
+.badge svg{width:12px;height:12px}
+.b-vio{color:var(--vio-ink);border-color:color-mix(in srgb,var(--vio) 40%,transparent);background:color-mix(in srgb,var(--vio) 13%,transparent)}
+.b-blue{color:var(--blue-ink);border-color:color-mix(in srgb,var(--blue) 40%,transparent);background:color-mix(in srgb,var(--blue) 12%,transparent)}
+.b-cyan{color:var(--cyan-ink);border-color:color-mix(in srgb,var(--cyan) 40%,transparent);background:color-mix(in srgb,var(--cyan) 11%,transparent)}
+.b-lime{color:var(--lime-ink);border-color:color-mix(in srgb,var(--lime) 40%,transparent);background:color-mix(in srgb,var(--lime) 12%,transparent)}
+.b-amber{color:var(--amber-ink);border-color:color-mix(in srgb,var(--amber) 40%,transparent);background:color-mix(in srgb,var(--amber) 12%,transparent)}
+.b-red{color:var(--red-ink);border-color:color-mix(in srgb,var(--red) 40%,transparent);background:color-mix(in srgb,var(--red) 12%,transparent)}
+.b-mag{color:var(--mag-ink);border-color:color-mix(in srgb,var(--mag) 40%,transparent);background:color-mix(in srgb,var(--mag) 12%,transparent)}
+.b-slate{color:var(--slate-ink);border-color:var(--line);background:color-mix(in srgb,var(--slate) 10%,transparent)}
+.reveal{animation:rise .55s cubic-bezier(.2,.7,.2,1) both;animation-delay:var(--d,0s)}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+
+/* ══════════ контролы ══════════ */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 17px;border-radius:12px;border:1px solid transparent;font-weight:800;font-size:13.5px;cursor:pointer;transition:.18s;white-space:nowrap;background:none}
+.btn svg{width:15px;height:15px}
+.btn:hover{transform:translateY(-1px)}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.btn-p{background:var(--grad-btn);color:#fff;box-shadow:0 8px 22px rgba(124,92,255,.38)}
+.btn-p:hover{filter:brightness(1.08)}
+.btn-l{background:var(--grad-lime);color:#131800;box-shadow:0 8px 22px rgba(168,230,60,.22)}
+.btn-d{background:var(--grad-danger);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.3);box-shadow:0 8px 22px rgba(225,77,107,.25)}
+.btn-g{background:color-mix(in srgb,var(--surface2) 80%,transparent);border-color:var(--line);color:var(--text)}
+.btn-g:hover{border-color:var(--line2)}
+.btn-s{padding:7px 12px;font-size:12.5px;border-radius:10px}
+.btn-x{padding:5px 10px;font-size:11.5px;border-radius:9px}
+.inp,.sel{width:100%;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:color-mix(in srgb,var(--bg1) 80%,var(--surface));font-size:14px;font-weight:500;transition:.2s}
+.inp::placeholder{color:color-mix(in srgb,var(--muted) 75%,transparent)}
+.inp:focus,.sel:focus{outline:none;border-color:var(--vio);box-shadow:var(--ring)}
+.inp.err,.sel.err{border-color:var(--red);box-shadow:0 0 0 3px color-mix(in srgb,var(--red) 22%,transparent)}
+.sel{appearance:none;cursor:pointer;padding-right:34px;background-repeat:no-repeat;background-position:right 12px center;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239AA0C7' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")}
+textarea.inp{resize:vertical;line-height:1.55}
+.seg{display:inline-flex;gap:3px;padding:4px;border:1px solid var(--line);border-radius:13px;background:color-mix(in srgb,var(--bg1) 80%,var(--surface))}
+.segb{display:flex;align-items:center;gap:7px;padding:7px 13px;border:none;border-radius:9px;background:none;color:var(--muted);font-weight:700;font-size:13px;cursor:pointer;transition:.18s}
+.segb:hover{color:var(--text)}
+.segb.active{background:var(--surface2);color:var(--text);box-shadow:0 2px 8px rgba(0,0,0,.2),inset 0 0 0 1px var(--line2)}
+.segn{font-family:var(--fm);font-size:10.5px;font-weight:700;padding:1.5px 6px;border-radius:7px;background:color-mix(in srgb,var(--vio) 20%,transparent);color:var(--vio-ink)}
+.segb.active .segn{background:color-mix(in srgb,var(--cyan) 20%,transparent);color:var(--cyan-ink)}
+.switch{position:relative;width:40px;height:22px;border-radius:99px;border:1px solid var(--line);background:var(--bg1);cursor:pointer;transition:.2s;flex-shrink:0}
+.switch::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--muted);transition:.2s}
+.switch.on{background:color-mix(in srgb,var(--lime) 30%,var(--bg1));border-color:color-mix(in srgb,var(--lime) 50%,transparent)}
+.switch.on::after{left:20px;background:var(--lime)}
+.card{background:linear-gradient(180deg,var(--surface),color-mix(in srgb,var(--surface2) 60%,var(--surface)));border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}
+.chead{display:flex;align-items:center;gap:10px;padding:15px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.ctitle{font-family:var(--fd);font-weight:700;font-size:13.5px;display:flex;align-items:center;gap:9px}
+.ctitle svg{width:16px;height:16px;color:var(--vio-ink)}
+.kbd{font-family:var(--fm);font-size:10.5px;font-weight:700;padding:2.5px 7px;border-radius:6px;border:1px solid var(--line2);border-bottom-width:2.5px;background:var(--surface2);color:var(--muted)}
+
+/* ══════════ задачи ══════════ */
+.stats{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:13px}
+.stat{flex:1;min-width:118px;display:flex;flex-direction:column;gap:2px;padding:14px 18px;border-radius:14px;background:color-mix(in srgb,var(--surface) 82%,transparent);border:1px solid var(--line)}
+.stat b{font-family:var(--fd);font-weight:900;font-size:25px;line-height:1.1}
+.stat span{font-size:11px;font-weight:800;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.stat.t b{color:var(--vio-ink)}.stat.a b{color:var(--cyan-ink)}.stat.d b{color:var(--lime-ink)}.stat.o b{color:var(--red-ink)}
+.ringc{display:flex;align-items:center;gap:13px;padding:10px 18px;border-radius:14px;background:color-mix(in srgb,var(--surface) 82%,transparent);border:1px solid var(--line)}
+.ringc svg{width:56px;height:56px;transform:rotate(-90deg)}
+.rbg{fill:none;stroke:var(--line);stroke-width:6}
+.rfg{fill:none;stroke:url(#rg);stroke-width:6;stroke-linecap:round;transition:stroke-dashoffset .7s cubic-bezier(.2,.7,.2,1)}
+.rp{font-family:var(--fd);font-weight:900;font-size:19px}
+.rl{font-size:10.5px;color:var(--muted);font-weight:800;text-transform:uppercase;letter-spacing:.06em}
+.pulse{display:grid;grid-template-columns:1.25fr 1fr;gap:22px;padding:16px 20px;margin-bottom:14px}
+.pcol{min-width:0}
+.phead2{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.chart{display:flex;align-items:flex-end;gap:8px;height:104px}
+.ccol{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0}
+.cn{font-family:var(--fm);font-size:10.5px;font-weight:700;color:var(--muted)}
+.ctrack{width:100%;height:66px;display:flex;align-items:flex-end;background:color-mix(in srgb,var(--bg1) 70%,transparent);border-radius:7px;overflow:hidden}
+.cbar{width:100%;border-radius:7px;transition:height .55s cubic-bezier(.2,.7,.2,1);min-height:3px}
+.cl{font-size:10.5px;font-weight:700;color:var(--muted);text-transform:lowercase}
+.dist{display:flex;height:14px;border-radius:8px;overflow:hidden;background:var(--bg1);margin-bottom:11px}
+.dseg{transition:width .5s cubic-bezier(.2,.7,.2,1)}
+.legend{display:flex;flex-direction:column;gap:7px}
+.lgrow{display:flex;align-items:center;gap:9px;font-size:12.5px;font-weight:700}
+.dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+.lgrow em{font-style:normal;margin-left:auto;font-family:var(--fm);font-size:11.5px;color:var(--muted)}
+.pchips{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.toolbar{position:sticky;top:74px;z-index:25;display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:13px;padding:10px 12px;border-radius:15px;border:1px solid var(--line);
+  background:color-mix(in srgb,var(--bg0) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.sw{position:relative;flex:1;min-width:200px;max-width:340px}
+.sw .inp{padding-left:38px}
+.sico{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--muted);pointer-events:none}
+.skbd{position:absolute;right:10px;top:50%;transform:translateY(-50%)}
+.toolbar .sel{width:auto;min-width:178px}
+.vanchor{position:relative}
+.vpop{position:absolute;top:calc(100% + 8px);right:0;z-index:40;width:284px;padding:14px;border-radius:14px;background:var(--surface);border:1px solid var(--line2);box-shadow:var(--shadow)}
+.vpop h4{font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:9px}
+.vrow{display:flex;gap:7px}
+.vitem{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:9px;cursor:pointer;font-size:13px;font-weight:600}
+.vitem:hover{background:var(--surface2)}
+.vitem .vn{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vitem .vm{font-family:var(--fm);font-size:10px;color:var(--muted)}
+.vchips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:13px}
+.vchip{display:inline-flex;align-items:center;gap:7px;padding:6px 8px 6px 13px;border-radius:99px;border:1px solid var(--line);background:color-mix(in srgb,var(--surface) 75%,transparent);font-size:12.5px;font-weight:700;color:var(--muted);cursor:pointer;transition:.18s}
+.vchip:hover{color:var(--text);border-color:var(--line2)}
+.vchip.active{color:var(--cyan-ink);border-color:color-mix(in srgb,var(--cyan) 45%,transparent);background:color-mix(in srgb,var(--cyan) 10%,transparent)}
+.chipx{width:17px;height:17px;border-radius:50%;display:grid;place-items:center;border:none;background:color-mix(in srgb,var(--red) 16%,transparent);color:var(--red-ink);cursor:pointer;font-size:11px;line-height:1}
+.chipx:hover{background:color-mix(in srgb,var(--red) 32%,transparent)}
+.bulk{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 16px;margin-bottom:12px;border-radius:14px;background:color-mix(in srgb,var(--vio) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--vio) 38%,transparent)}
+.bulkn{font-family:var(--fd);font-weight:700;font-size:13px;color:var(--vio-ink)}
+.listhead{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.listhead .cnt{font-size:12px;color:var(--muted);font-weight:700}
+.list{display:flex;flex-direction:column;gap:9px}
+.row{display:grid;grid-template-columns:20px 20px 32px minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:13px 16px;border-radius:14px;
+  background:color-mix(in srgb,var(--surface) 88%,transparent);border:1px solid var(--line);
+  transition:border-color .2s,transform .2s,box-shadow .2s,opacity .25s;animation:rise .4s both;animation-delay:var(--d,0s)}
+.row:hover{border-color:color-mix(in srgb,var(--vio) 45%,transparent);transform:translateY(-1px);box-shadow:0 8px 24px rgba(2,4,14,.3)}
+.row.selected{border-color:color-mix(in srgb,var(--cyan) 55%,transparent);background:color-mix(in srgb,var(--cyan) 7%,var(--surface))}
+.row.done{opacity:.72}
+.row.flash{animation:flash .7s}
+.row.recent{border-color:color-mix(in srgb,var(--lime) 55%,transparent)}
+@keyframes flash{0%{background:color-mix(in srgb,var(--lime) 22%,var(--surface))}100%{background:color-mix(in srgb,var(--surface) 88%,transparent)}}
+.row.removing{animation:leave .26s forwards}
+@keyframes leave{to{opacity:0;transform:translateX(28px) scale(.96)}}
+.row.db{box-shadow:0 -3px 0 0 var(--lime)}
+.row.da{box-shadow:0 3px 0 0 var(--lime)}
+.list.compact .row{padding:8px 14px}
+.list.compact .tdesc,.list.compact .ttags{display:none}
+.grip{color:color-mix(in srgb,var(--muted) 55%,transparent);cursor:grab;display:grid;place-items:center}
+.grip svg{width:15px;height:15px}
+.grip:active{cursor:grabbing}
+.selbox{appearance:none;width:17px;height:17px;border-radius:5px;border:1.6px solid var(--line2);background:transparent;cursor:pointer;transition:.15s;flex-shrink:0}
+.selbox:checked{background:var(--cyan);border-color:var(--cyan);background-size:11px;background-position:center;background-repeat:no-repeat;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23071A22' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 13l4 4 10-11'/%3E%3C/svg%3E")}
+.doneb{position:relative;width:30px;height:30px;border-radius:50%;border:2px solid var(--line2);background:transparent;cursor:pointer;display:grid;place-items:center;transition:.2s;color:transparent}
+.doneb svg{width:15px;height:15px}
+.doneb:hover{border-color:var(--lime);transform:scale(1.08)}
+.doneb.on{background:var(--grad-lime);border-color:transparent;color:#131800}
+.doneb.on::after{content:'';position:absolute;inset:-7px;border-radius:50%;border:2px solid var(--lime);animation:ping .55s ease-out forwards}
+@keyframes ping{from{opacity:.9;transform:scale(.6)}to{opacity:0;transform:scale(1.25)}}
+.tmain{min-width:0}
+.ttitle{background:none;border:none;padding:0;text-align:left;cursor:pointer;font-weight:700;font-size:14.5px;line-height:1.35}
+.ttitle span{background-image:linear-gradient(currentColor,currentColor);background-repeat:no-repeat;background-position:left 58%;background-size:var(--st,0%) 1.6px;transition:background-size .35s}
+.row.done .ttitle span{--st:100%;color:var(--muted)}
+.tdesc{font-size:12.5px;color:var(--muted);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ttags{display:flex;gap:5px;margin-top:6px;flex-wrap:wrap}
+.tag{font-family:var(--fm);font-size:10px;font-weight:600;padding:2px 8px;border-radius:99px;border:1px solid color-mix(in srgb,var(--h) 40%,transparent);color:color-mix(in srgb,var(--h) 78%,var(--text));background:color-mix(in srgb,var(--h) 12%,transparent)}
+[data-theme="light"] .tag{color:color-mix(in srgb,var(--h) 62%,#171A33)}
+.tmeta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.prio{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;color:var(--muted)}
+.pdot{width:8px;height:8px;border-radius:50%;background:var(--h);box-shadow:0 0 7px color-mix(in srgb,var(--h) 70%,transparent)}
+.due{font-family:var(--fm);font-size:10.5px;font-weight:700;padding:3.5px 9px;border-radius:99px;border:1px solid}
+.d-red{color:var(--red-ink);border-color:color-mix(in srgb,var(--red) 45%,transparent);background:color-mix(in srgb,var(--red) 11%,transparent)}
+.d-amber{color:var(--amber-ink);border-color:color-mix(in srgb,var(--amber) 45%,transparent);background:color-mix(in srgb,var(--amber) 11%,transparent)}
+.d-mut{color:var(--muted);border-color:var(--line);background:color-mix(in srgb,var(--slate) 8%,transparent)}
+.tacts{display:flex;gap:4px}
+.rb{width:31px;height:31px;border-radius:9px;border:none;background:transparent;color:var(--muted);display:grid;place-items:center;cursor:pointer;transition:.15s}
+.rb svg{width:15px;height:15px}
+.rb:hover{background:var(--surface2);color:var(--text)}
+.rb.dz:hover{background:color-mix(in srgb,var(--red) 16%,transparent);color:var(--red-ink)}
+.empty{padding:50px 20px;text-align:center;border:1.5px dashed var(--line2);border-radius:18px}
+.empty svg.art{width:112px;height:112px;margin:0 auto 16px;display:block}
+.empty h3{font-family:var(--fd);font-weight:700;font-size:17px;margin-bottom:7px}
+.empty p{color:var(--muted);font-size:13.5px;margin-bottom:16px}
+
+/* ══════════ drawer / modal ══════════ */
+.scrim{position:fixed;inset:0;z-index:60;background:var(--scrim);backdrop-filter:blur(3px)}
+.drawer{position:fixed;top:0;right:0;bottom:0;z-index:61;width:min(430px,100vw);display:flex;flex-direction:column;background:var(--surface);border-left:1px solid var(--line2);box-shadow:-24px 0 60px rgba(2,4,14,.5)}
+.dhead{display:flex;align-items:center;gap:10px;padding:17px 20px;border-bottom:1px solid var(--line)}
+.dhead h3{font-family:var(--fd);font-size:14px;font-weight:700;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dbody{flex:1;overflow-y:auto;padding:20px}
+.dtitle{font-family:var(--fd);font-weight:700;font-size:19px;line-height:1.3;margin-bottom:10px}
+.ddesc{color:var(--muted);font-size:14px;margin-bottom:18px;white-space:pre-wrap}
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}
+.mi{padding:11px 13px;border-radius:10px;background:var(--surface2);border:1px solid var(--line);min-width:0}
+.mi .k{font-size:10px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px}
+.mi .v{font-size:13px;font-weight:700;overflow-wrap:anywhere}
+.tline{border-left:2px solid var(--line2);margin:0 0 18px 6px;padding-left:16px;display:flex;flex-direction:column;gap:12px}
+.tli{position:relative;font-size:12.5px}
+.tli::before{content:'';position:absolute;left:-22.5px;top:4px;width:9px;height:9px;border-radius:50%;background:var(--vio);box-shadow:0 0 8px var(--vio)}
+.tli.ok::before{background:var(--lime);box-shadow:0 0 8px var(--lime)}
+.tli b{display:block;font-weight:800}
+.tli span{color:var(--muted);font-family:var(--fm);font-size:11px}
+.dfoot{display:flex;gap:9px;padding:15px 20px;border-top:1px solid var(--line);flex-wrap:wrap}
+.mwrap{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:16px;overflow-y:auto}
+.modal{width:min(560px,100%);background:var(--surface);border:1px solid var(--line2);border-radius:20px;box-shadow:0 30px 80px rgba(2,4,14,.6)}
+.modal.shake{animation:shake .42s}
+@keyframes shake{20%{transform:translateX(-9px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(4px)}}
+.mhead{display:flex;align-items:center;gap:11px;padding:18px 22px;border-bottom:1px solid var(--line)}
+.mhead h3{font-family:var(--fd);font-weight:700;font-size:16px;flex:1}
+.form{padding:20px 22px;display:flex;flex-direction:column;gap:15px}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+.lbl{display:flex;justify-content:space-between;gap:10px;font-size:11.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:7px}
+.cc{font-family:var(--fm);font-size:10.5px;font-weight:600;text-transform:none}
+.cc.over{color:var(--red-ink)}
+.errm{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--red-ink);margin-top:6px}
+.errm svg{width:13px;height:13px;flex-shrink:0}
+.pseg{display:flex;gap:7px}
+.popt{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;padding:9px;border-radius:11px;border:1px solid var(--line);background:var(--bg1);cursor:pointer;font-weight:700;font-size:13px;color:var(--muted);transition:.18s}
+.popt:hover{color:var(--text)}
+.popt.active{color:var(--text);border-color:color-mix(in srgb,var(--h) 55%,transparent);background:color-mix(in srgb,var(--h) 12%,transparent)}
+.tprev{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.mfoot{display:flex;gap:10px;justify-content:flex-end;padding-top:4px}
+
+/* ══════════ API ══════════ */
+.apigrid{display:grid;grid-template-columns:1.12fr .88fr;gap:13px;align-items:start}
+.apicol{display:flex;flex-direction:column;gap:13px;min-width:0}
+.auth{padding:15px 18px;margin-bottom:13px}
+.authrow{display:flex;align-items:center;gap:11px;flex-wrap:wrap}
+.authlbl{font-size:11.5px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;display:flex;align-items:center;gap:7px}
+.authlbl svg{width:14px;height:14px;color:var(--amber-ink)}
+.tokwrap{position:relative;flex:1;min-width:190px}
+.tokwrap .inp{font-family:var(--fm);font-size:12.5px;padding-right:40px}
+.eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:30px;height:30px;border:none;background:none;color:var(--muted);cursor:pointer;display:grid;place-items:center;border-radius:8px}
+.eye:hover{color:var(--text);background:var(--surface2)}
+.eye svg{width:15px;height:15px}
+.authhint{font-family:var(--fm);font-size:11px;color:var(--muted);margin-top:9px}
+.utb{display:flex;gap:9px;padding:13px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.utb .sw{max-width:none;min-width:150px}
+.utb .sel{width:auto;min-width:128px}
+.uhead,.urow{display:grid;grid-template-columns:44px 1.2fr 1.4fr 92px 100px 76px;align-items:center;gap:11px;padding:11px 16px}
+.uhead{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);border-bottom:1px solid var(--line)}
+.urow{border-bottom:1px solid var(--line);cursor:pointer;transition:.18s;animation:rise .35s both;animation-delay:var(--d,0s)}
+.urow:last-child{border-bottom:none}
+.urow:hover{background:color-mix(in srgb,var(--vio) 6%,transparent)}
+.urow.recent{background:color-mix(in srgb,var(--lime) 9%,transparent)}
+.urow.removing{animation:leave .24s forwards}
+.ava{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:13px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.4)}
+.uname{font-weight:700;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.umail{font-family:var(--fm);font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.role{font-family:var(--fm);font-size:10.5px;font-weight:700;padding:3.5px 10px;border-radius:99px;text-align:center;border:1px solid}
+.role.admin{color:var(--mag-ink);border-color:color-mix(in srgb,var(--mag) 45%,transparent);background:color-mix(in srgb,var(--mag) 11%,transparent)}
+.role.editor{color:var(--cyan-ink);border-color:color-mix(in srgb,var(--cyan) 45%,transparent);background:color-mix(in srgb,var(--cyan) 10%,transparent)}
+.role.viewer{color:var(--slate-ink);border-color:var(--line);background:color-mix(in srgb,var(--slate) 9%,transparent)}
+.udate{font-family:var(--fm);font-size:10.5px;color:var(--muted)}
+.uacts{display:flex;gap:3px;justify-content:flex-end}
+.skel{height:59px;border-bottom:1px solid var(--line);position:relative;overflow:hidden}
+.skel::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--vio) 10%,transparent),transparent);animation:sh 1.3s infinite}
+@keyframes sh{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+.uempty{padding:34px;text-align:center;color:var(--muted);font-size:13.5px}
+.console{background:var(--console);font-family:var(--fm);font-size:12px;line-height:1.75;padding:14px 16px;overflow-y:auto;color:#B7BEE8;border-radius:0 0 18px 18px;max-height:260px}
+.console::-webkit-scrollbar-track{background:#0A0D22}
+.logl{display:flex;gap:9px;align-items:baseline;animation:rise .25s both}
+.mchip{font-weight:700;font-size:10px;padding:1px 7px;border-radius:6px;flex-shrink:0}
+.mchip.GET{background:rgba(45,212,255,.14);color:#5FDCFF}
+.mchip.POST{background:rgba(168,230,60,.14);color:#B9F061}
+.mchip.PUT{background:rgba(255,178,36,.15);color:#FFC65C}
+.mchip.DELETE{background:rgba(255,77,109,.15);color:#FF7A93}
+.lpath{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#C6CCF2}
+.st{font-weight:700}.st.s2{color:#A8E63C}.st.s4{color:#FFB224}.st.s5{color:#FF6D88}
+.lms{color:#6d76a8;font-size:10.5px;flex-shrink:0}
+.lempty{color:#565f8f;font-style:italic}
+.sandbox{padding:15px 18px;display:flex;flex-direction:column;gap:11px}
+.sbrow{display:flex;gap:9px}
+.sbrow .sel{width:118px;flex-shrink:0;font-family:var(--fm);font-weight:700;font-size:12.5px}
+.sbrow .inp{font-family:var(--fm);font-size:12.5px}
+.sbbody{font-family:var(--fm)!important;font-size:12px!important;min-height:104px}
+.presets{display:flex;gap:7px;flex-wrap:wrap}
+.pchip{font-family:var(--fm);font-size:10.5px;font-weight:700;padding:5px 11px;border-radius:99px;border:1px solid var(--line);background:var(--surface2);color:var(--muted);cursor:pointer;transition:.15s}
+.pchip:hover{color:var(--text);border-color:var(--line2);transform:translateY(-1px)}
+.pchip.warn{color:var(--amber-ink);border-color:color-mix(in srgb,var(--amber) 35%,transparent)}
+.pchip.warn:hover{border-color:color-mix(in srgb,var(--amber) 60%,transparent)}
+.resp{border:1px solid var(--line);border-radius:13px;overflow:hidden;animation:rise .3s both}
+.rhead{display:flex;align-items:center;gap:10px;padding:9px 14px;background:var(--surface2);border-bottom:1px solid var(--line);font-family:var(--fm);font-size:11.5px;flex-wrap:wrap}
+.rstat{font-weight:700;padding:2px 10px;border-radius:99px}
+.rstat.s2{background:color-mix(in srgb,var(--lime) 16%,transparent);color:var(--lime-ink)}
+.rstat.s4{background:color-mix(in srgb,var(--amber) 16%,transparent);color:var(--amber-ink)}
+.rstat.s5{background:color-mix(in srgb,var(--red) 16%,transparent);color:var(--red-ink)}
+.json{background:var(--console);padding:13px 15px;font-family:var(--fm);font-size:11.5px;line-height:1.65;max-height:240px;overflow:auto;white-space:pre;color:#B7BEE8}
+.j-key{color:#8FB2FF}.j-str{color:#B9F061}.j-num{color:#FFC65C}.j-bool{color:#F5A0FF}.j-null{color:#7d86b8}
+.spin{width:15px;height:15px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.howto{display:flex;flex-direction:column;gap:9px;font-size:12.5px;color:var(--muted);line-height:1.55}
+
+/* ══════════ docs ══════════ */
+.dintro{padding:20px;margin-bottom:14px;display:flex;gap:18px;flex-wrap:wrap;align-items:center}
+.dintro p{color:var(--muted);font-size:13.5px;margin-top:7px;max-width:660px}
+.ep{margin-bottom:9px;border-radius:14px;border:1px solid var(--line);background:color-mix(in srgb,var(--surface) 88%,transparent);overflow:hidden;transition:border-color .2s}
+.ep:hover{border-color:var(--line2)}
+.epr{display:flex;align-items:center;gap:13px;width:100%;padding:13px 16px;background:none;border:none;cursor:pointer;text-align:left}
+.meth{font-family:var(--fm);font-weight:700;font-size:11px;padding:4px 0;width:66px;text-align:center;border-radius:8px;flex-shrink:0;border:1px solid}
+.meth.get{color:var(--cyan-ink);border-color:color-mix(in srgb,var(--cyan) 45%,transparent);background:color-mix(in srgb,var(--cyan) 10%,transparent)}
+.meth.post{color:var(--lime-ink);border-color:color-mix(in srgb,var(--lime) 45%,transparent);background:color-mix(in srgb,var(--lime) 10%,transparent)}
+.meth.put{color:var(--amber-ink);border-color:color-mix(in srgb,var(--amber) 45%,transparent);background:color-mix(in srgb,var(--amber) 10%,transparent)}
+.meth.delete{color:var(--red-ink);border-color:color-mix(in srgb,var(--red) 45%,transparent);background:color-mix(in srgb,var(--red) 10%,transparent)}
+.epp{font-family:var(--fm);font-weight:700;font-size:13.5px}
+.eps{color:var(--muted);font-size:12.5px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lock{width:14px;height:14px;color:var(--amber-ink);flex-shrink:0}
+.chev{width:16px;height:16px;color:var(--muted);transition:transform .25s;flex-shrink:0}
+.chev.open{transform:rotate(180deg)}
+.epb{padding:4px 18px 18px;border-top:1px solid var(--line)}
+.sec{margin-top:15px}
+.sec h5{font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:9px}
+.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.tbl th{text-align:left;font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);padding:6px 10px;border-bottom:1px solid var(--line)}
+.tbl td{padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl tr:last-child td{border-bottom:none}
+.mono{font-family:var(--fm);font-size:11.5px}
+.req{color:var(--red-ink);font-weight:700;font-size:11px}
+.opt{color:var(--muted);font-size:11px}
+.rcodes{display:flex;gap:7px;flex-wrap:wrap}
+.code{background:var(--console);border-radius:10px;padding:12px 14px;font-family:var(--fm);font-size:11.5px;line-height:1.6;color:#B7BEE8;white-space:pre;overflow-x:auto}
+.eacts{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:13px;margin-top:14px}
+.scard{padding:16px 18px}
+.scard h4{font-family:var(--fm);font-weight:700;font-size:13px;color:var(--vio-ink);margin-bottom:10px}
+
+/* ══════════ toasts / footer ══════════ */
+.toasts{position:fixed;bottom:20px;right:20px;z-index:90;display:flex;flex-direction:column;gap:9px;max-width:min(400px,calc(100vw - 32px))}
+.toast{position:relative;display:flex;align-items:center;gap:11px;padding:13px 15px;border-radius:14px;overflow:hidden;background:var(--surface);border:1px solid var(--line2);box-shadow:var(--shadow)}
+.tico{width:29px;height:29px;border-radius:9px;display:grid;place-items:center;flex-shrink:0}
+.tico svg{width:15px;height:15px}
+.toast.success .tico{background:color-mix(in srgb,var(--lime) 17%,transparent);color:var(--lime-ink)}
+.toast.error .tico{background:color-mix(in srgb,var(--red) 17%,transparent);color:var(--red-ink)}
+.toast.warn .tico{background:color-mix(in srgb,var(--amber) 17%,transparent);color:var(--amber-ink)}
+.toast.info .tico{background:color-mix(in srgb,var(--cyan) 17%,transparent);color:var(--cyan-ink)}
+.tmsg{flex:1;font-size:13px;font-weight:600;line-height:1.4}
+.tact{border:none;background:color-mix(in srgb,var(--vio) 18%,transparent);color:var(--vio-ink);font-weight:800;font-size:12px;padding:6px 12px;border-radius:9px;cursor:pointer;flex-shrink:0}
+.tact:hover{background:color-mix(in srgb,var(--vio) 30%,transparent)}
+.tx{border:none;background:none;color:var(--muted);cursor:pointer;width:22px;height:22px;display:grid;place-items:center;flex-shrink:0}
+.tx svg{width:13px;height:13px}
+.tbar{position:absolute;bottom:0;left:0;height:2.5px;background:linear-gradient(90deg,var(--vio),var(--cyan));animation:tb linear forwards}
+@keyframes tb{from{width:100%}to{width:0}}
+.foot{position:relative;z-index:2;max-width:1440px;margin:0 auto;padding:16px 22px 26px;display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-family:var(--fm);font-size:11px;color:var(--muted);border-top:1px solid var(--line)}
+.keys{margin-left:auto;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+
+/* ══════════ адаптив ══════════ */
+@media (max-width:1120px){.apigrid{grid-template-columns:1fr}.bsub{display:none}.pulse{grid-template-columns:1fr}}
+@media (max-width:860px){
+  .row{grid-template-columns:20px 32px minmax(0,1fr) auto;grid-template-areas:"sel done main acts" "grip meta meta meta";row-gap:9px}
+  .grip{grid-area:grip;justify-self:start}.selbox.inrow{grid-area:sel}.doneb{grid-area:done}
+  .tmain{grid-area:main}.tacts{grid-area:acts}.tmeta{grid-area:meta;justify-content:flex-start}
+  .uhead{display:none}.urow{grid-template-columns:40px 1fr 92px 72px}.umail,.udate{display:none}
+  .badges{margin-left:0}.f2{grid-template-columns:1fr}
+}
+@media (max-width:600px){
+  .main{padding:88px 13px 26px}.topin{padding:0 13px;gap:9px}.bname{font-size:13px}
+  .mode span{display:none}.navb{padding:8px 10px;font-size:12.5px}
+  .toolbar{position:static}.toolbar .sel{flex:1;min-width:140px}.sw{max-width:none;flex-basis:100%}
+  .stat{min-width:calc(50% - 6px);padding:11px 14px}.drawer{width:100vw}
+  .sbrow{flex-wrap:wrap}.sbrow .sel{width:100%}.toasts{bottom:12px;right:12px}
+  .chart{height:92px}.ctrack{height:56px}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body x-data="shell">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#A8E63C"/><stop offset="100%" stop-color="#2DD4FF"/></linearGradient>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5 10-11"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.8 2.8 0 114 4L7.5 20.5 2 22l1.5-5.5z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a1 1 0 011-1h6a1 1 0 011 1v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6M10 11v6M14 11v6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-cd" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-cr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-grip" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.4"/><path d="M12 2v2.4M12 19.6V22M2 12h2.4M19.6 12H22M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M19.1 4.9l-1.7 1.7M6.6 17.4l-1.7 1.7"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1111.2 3 7 7 0 0021 12.8z"/></symbol>
+  <symbol id="i-vol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4zM15.5 8.5a5 5 0 010 7M18.5 5.5a9.4 9.4 0 010 13"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4zM22 9l-6 6M16 9l6 6"/></symbol>
+  <symbol id="i-dl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 20h16"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 11-2.6-6.3M21 3v6h-6"/></symbol>
+  <symbol id="i-uplus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="8" r="4"/><path d="M2.5 21a7 7 0 0114 0M19 8v6M16 11h6"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 3.5v5.6c0 5-3.4 8.6-8 10.9-4.6-2.3-8-5.9-8-10.9V5.5z"/><path d="M8.8 12l2.3 2.3 4.2-4.6"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 016.5 17H20V2H6.5A2.5 2.5 0 004 4.5zM4 19.5A2.5 2.5 0 006.5 22H20v-5"/></symbol>
+  <symbol id="i-zap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4" cy="6" r="1.4" fill="currentColor"/><circle cx="4" cy="12" r="1.4" fill="currentColor"/><circle cx="4" cy="18" r="1.4" fill="currentColor"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3" width="19" height="7.5" rx="2"/><rect x="2.5" y="13.5" width="19" height="7.5" rx="2"/><path d="M6.5 6.75h.01M6.5 17.25h.01"/></symbol>
+  <symbol id="i-bm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-4.5L5 21V5a2 2 0 012-2h10a2 2 0 012 2z"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-eyeoff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.9 17.9A10.8 10.8 0 0112 19c-6.5 0-10-7-10-7a18.5 18.5 0 015.1-5.9M9.9 4.2A9.5 9.5 0 0112 5c6.5 0 10 7 10 7a18.5 18.5 0 01-2.2 3.2M1 1l22 22M9.9 9.9a3 3 0 004.2 4.2"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0zM12 9v4.5M12 17.5h.01"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9.2"/><path d="M12 11v5.5M12 7.5h.01"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10.5" rx="2.5"/><path d="M8 10.5V7a4 4 0 018 0v3.5"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13.5V19a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h5.5M15 3h6v6M10.5 13.5L21 3"/></symbol>
+  <symbol id="i-rows" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="6.5" rx="1.8"/><rect x="3" y="13.5" width="18" height="6.5" rx="1.8"/></symbol>
+  <symbol id="i-compact" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3.5 5.5h17M3.5 10h17M3.5 14.5h17M3.5 19h17"/></symbol>
+  <symbol id="i-pulse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h4l3-8 4 16 3-8h6"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.8v14.4a1 1 0 001.5.87l12-7.2a1 1 0 000-1.74l-12-7.2A1 1 0 007 4.8z"/></symbol>
+</defs></svg>
+
+<div class="bg-grid"></div>
+<div class="orbs"><span class="orb o1"></span><span class="orb o2"></span><span class="orb o3"></span></div>
+<div class="grain"></div>
+
+<header class="topbar">
+  <div class="topin">
+    <div class="brand">
+      <div class="mark"><svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4.5 4.5L19 6"/></svg></div>
+      <div><div class="bname">СПРИНТ<em>·ЛАБ</em></div><div class="bsub">ALPINE.JS · NODE.JS · EXPRESS</div></div>
+    </div>
+    <nav class="nav" aria-label="Разделы">
+      <button class="navb" :class="{active:$store.ui.tab==='tasks'}" @click="$store.ui.setTab('tasks')"><svg><use href="#i-list"/></svg>Задачи <span class="nnum">№26</span></button>
+      <button class="navb" :class="{active:$store.ui.tab==='api'}" @click="$store.ui.setTab('api')"><svg><use href="#i-server"/></svg>Users API <span class="nnum">№27</span></button>
+      <button class="navb" :class="{active:$store.ui.tab==='docs'}" @click="$store.ui.setTab('docs')"><svg><use href="#i-book"/></svg>API Docs</button>
+    </nav>
+    <div class="topact">
+      <div class="mode" :title="$store.ui.mode==='live'?'Подключено к Express (npm start)':'Встроенный демо-сервер с семантикой Express'">
+        <span class="mdot" :class="$store.ui.mode"></span>
+        <span x-text="$store.ui.mode==='live'?'EXPRESS·LIVE':$store.ui.mode==='embedded'?'DEMO·SERVER':'CONNECT…'"></span>
+      </div>
+      <button class="ibtn" :class="{on:$store.ui.soundOn}" @click="$store.ui.toggleSound()" :title="$store.ui.soundOn?'Звук включён — выключить':'Звук выключен — включить'" :aria-label="$store.ui.soundOn?'Выключить звук':'Включить звук'">
+        <svg x-show="$store.ui.soundOn"><use href="#i-vol"/></svg><svg x-show="!$store.ui.soundOn" x-cloak><use href="#i-mute"/></svg>
+      </button>
+      <button class="ibtn" @click="$store.ui.toggleTheme()" title="Тема: тёмная / светлая" aria-label="Переключить тему">
+        <svg x-show="$store.ui.theme==='dark'"><use href="#i-moon"/></svg><svg x-show="$store.ui.theme==='light'" x-cloak><use href="#i-sun"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="main" x-cloak>
+
+<!-- ═══════════════ №26 · МЕНЕДЖЕР ЗАДАЧ ═══════════════ -->
+<section class="panel" x-data="tasks" x-show="$store.ui.tab==='tasks'" x-transition:enter="reveal">
+  <div class="phead reveal">
+    <div>
+      <div class="eyebrow">Практическое занятие №26</div>
+      <h1 class="h1">Менеджер <span class="g">задач</span></h1>
+      <p class="sub">Alpine.js: добавление, редактирование и удаление, фильтр по статусу, поиск, localStorage, валидация и анимации. Плюс drag&amp;drop-порядок, массовые операции, сохранённые виды и отмена удаления.</p>
+    </div>
+    <div class="badges">
+      <span class="badge b-vio"><svg><use href="#i-zap"/></svg>Alpine.js 3</span>
+      <span class="badge b-lime"><svg><use href="#i-check"/></svg>localStorage</span>
+      <span class="badge b-cyan"><svg><use href="#i-shield"/></svg>Валидация</span>
+    </div>
+  </div>
+
+  <div class="stats reveal" style="--d:.05s">
+    <div class="stat t"><b x-text="stats.total">0</b><span>Всего</span></div>
+    <div class="stat a"><b x-text="stats.active">0</b><span>Активных</span></div>
+    <div class="stat d"><b x-text="stats.done">0</b><span>Выполнено</span></div>
+    <div class="stat o"><b x-text="stats.overdue">0</b><span>Просрочено</span></div>
+    <div class="ringc">
+      <svg viewBox="0 0 56 56"><circle class="rbg" cx="28" cy="28" r="24"/><circle class="rfg" cx="28" cy="28" r="24" stroke-dasharray="150.8" :stroke-dashoffset="150.8*(1-stats.percent/100)"/></svg>
+      <div><div class="rp" x-text="stats.percent+'%'">0%</div><div class="rl">прогресс</div></div>
+    </div>
+  </div>
+
+  <div class="card pulse reveal" style="--d:.09s">
+    <div class="pcol">
+      <div class="phead2"><span class="ctitle"><svg><use href="#i-pulse"/></svg>Завершено за 7 дней</span><span class="badge b-lime" x-text="activity.total+' задач'"></span></div>
+      <div class="chart">
+        <template x-for="d in activity.days" :key="d.key">
+          <div class="ccol" :title="d.date+' — завершено: '+d.n">
+            <span class="cn" x-text="d.n"></span>
+            <div class="ctrack"><div class="cbar" :style="'height:'+Math.max(4,(d.n/activity.max)*100)+'%;background:linear-gradient(180deg,'+d.hue+',color-mix(in srgb,'+d.hue+' 40%,transparent))'"></div></div>
+            <span class="cl" x-text="d.label"></span>
+          </div>
+        </template>
+      </div>
+    </div>
+    <div class="pcol">
+      <div class="phead2"><span class="ctitle"><svg><use href="#i-list"/></svg>Приоритеты</span></div>
+      <div class="dist">
+        <template x-for="s in dist.segs" :key="s.key"><div class="dseg" :style="'width:'+s.pct+'%;background:'+s.hue" :title="s.label+': '+s.n"></div></template>
+      </div>
+      <div class="legend">
+        <template x-for="s in dist.segs" :key="'l'+s.key">
+          <div class="lgrow"><span class="dot" :style="'background:'+s.hue"></span><span x-text="s.label"></span><em x-text="s.n+' · '+Math.round(s.pct)+'%'"></em></div>
+        </template>
+      </div>
+      <div class="pchips">
+        <span class="badge b-amber">Сегодня: <span x-text="stats.dueToday"></span></span>
+        <span class="badge b-red">Просрочено: <span x-text="stats.overdue"></span></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="toolbar reveal" style="--d:.13s">
+    <div class="sw">
+      <svg class="sico"><use href="#i-search"/></svg>
+      <input class="inp" type="search" x-ref="search" x-model.debounce.120ms="q" placeholder="Поиск по названию, описанию, тегам…" aria-label="Поиск задач">
+      <span class="kbd skbd">/</span>
+    </div>
+    <div class="seg" aria-label="Фильтр по статусу">
+      <button class="segb" :class="{active:filter==='all'}" @click="filter='all'">Все <span class="segn" x-text="counts.all"></span></button>
+      <button class="segb" :class="{active:filter==='active'}" @click="filter='active'">Активные <span class="segn" x-text="counts.active"></span></button>
+      <button class="segb" :class="{active:filter==='done'}" @click="filter='done'">Завершённые <span class="segn" x-text="counts.done"></span></button>
+    </div>
+    <select class="sel" x-model="sort" aria-label="Сортировка">
+      <option value="manual">Вручную · drag&amp;drop</option>
+      <option value="due">По сроку</option>
+      <option value="priority">По приоритету</option>
+      <option value="created">Сначала новые</option>
+      <option value="alpha">По алфавиту</option>
+    </select>
+    <button class="ibtn" @click="density = density==='cozy'?'compact':'cozy'" :title="density==='cozy'?'Компактный вид':'Обычный вид'" aria-label="Плотность списка">
+      <svg x-show="density==='cozy'"><use href="#i-compact"/></svg><svg x-show="density==='compact'" x-cloak><use href="#i-rows"/></svg>
+    </button>
+    <div class="vanchor">
+      <button class="btn btn-g btn-s" @click="viewsOpen=!viewsOpen"><svg><use href="#i-bm"/></svg>Виды</button>
+      <div class="vpop" x-show="viewsOpen" x-cloak @click.outside="viewsOpen=false" x-transition:enter="reveal" style="--d:0s">
+        <h4>Сохранить текущий вид</h4>
+        <div class="vrow">
+          <input class="inp" x-model="viewName" @keydown.enter="saveView()" placeholder="Название вида…" maxlength="30" aria-label="Название вида">
+          <button class="btn btn-p btn-s" @click="saveView()">OK</button>
+        </div>
+        <template x-if="views.length">
+          <div>
+            <h4 style="margin-top:13px">Сохранённые</h4>
+            <template x-for="v in views" :key="v.id">
+              <div class="vitem" @click="applyView(v); viewsOpen=false">
+                <span class="vn" x-text="v.name"></span><span class="vm" x-text="v.filter"></span>
+                <button class="chipx" @click.stop="deleteView(v.id)" aria-label="Удалить вид">×</button>
+              </div>
+            </template>
+          </div>
+        </template>
+      </div>
+    </div>
+    <button class="btn btn-p" @click="openCreate()" style="margin-left:auto"><svg><use href="#i-plus"/></svg>Новая задача <span class="kbd" style="border-color:rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff">N</span></button>
+  </div>
+
+  <div class="vchips" x-show="views.length" x-cloak>
+    <template x-for="v in views" :key="v.id">
+      <span class="vchip" :class="{active:activeView && activeView.id===v.id}" @click="applyView(v)">
+        <svg style="width:12px;height:12px"><use href="#i-bm"/></svg><span x-text="v.name"></span>
+        <button class="chipx" @click.stop="deleteView(v.id)" aria-label="Удалить вид">×</button>
+      </span>
+    </template>
+  </div>
+
+  <div class="bulk" x-show="sel.length" x-cloak x-transition:enter="reveal">
+    <span class="bulkn" x-text="'Выбрано: '+sel.length"></span>
+    <button class="btn btn-l btn-x" @click="bulkDone(true)"><svg><use href="#i-check"/></svg>Завершить</button>
+    <button class="btn btn-g btn-x" @click="bulkDone(false)">В работу</button>
+    <button class="btn btn-d btn-x" @click="bulkRemove()"><svg><use href="#i-trash"/></svg>Удалить</button>
+    <button class="btn btn-g btn-x" @click="sel=[]" style="margin-left:auto">Снять выделение</button>
+  </div>
+
+  <div class="reveal" style="--d:.17s">
+    <div class="listhead" x-show="visible.length">
+      <input type="checkbox" class="selbox" :checked="allVisibleSelected" @change="selectAll()" aria-label="Выбрать все видимые задачи">
+      <span class="cnt" x-text="visible.length+' '+plural(visible.length)+' по текущему фильтру'"></span>
+      <button class="btn btn-g btn-x" x-show="q || filter!=='all'" @click="q=''; filter='all'">Сбросить фильтры</button>
+    </div>
+
+    <div class="list" :class="{compact:density==='compact'}">
+      <template x-for="(t,i) in visible" :key="t.id">
+        <div class="row" draggable="true" :style="'--d:'+Math.min(i*0.035,0.35)+'s'"
+             :class="{done:t.completed, selected:sel.includes(t.id), removing:removing.includes(t.id), flash:flashId===t.id, recent:recentId===t.id, db:drag.over===t.id&&drag.pos==='before', da:drag.over===t.id&&drag.pos==='after'}"
+             @dragstart="dragStart(t,$event)" @dragover.prevent="dragOver(t,$event)" @drop.prevent="drop(t)" @dragend="dragEnd()">
+          <span class="grip" title="Перетащите, чтобы изменить порядок"><svg><use href="#i-grip"/></svg></span>
+          <input type="checkbox" class="selbox inrow" :checked="sel.includes(t.id)" @change="toggleSel(t.id)" :aria-label="'Выбрать: '+t.title">
+          <button class="doneb" :class="{on:t.completed}" @click="toggleDone(t.id)" :aria-label="t.completed?'Вернуть в работу':'Завершить задачу'"><svg><use href="#i-check"/></svg></button>
+          <div class="tmain">
+            <button class="ttitle" @click="openDrawer(t)"><span x-text="t.title"></span></button>
+            <div class="tdesc" x-show="t.desc" x-text="t.desc"></div>
+            <div class="ttags" x-show="t.tags.length">
+              <template x-for="tag in t.tags" :key="tag"><span class="tag" :style="'--h:'+tagHue(tag)" x-text="'#'+tag"></span></template>
+            </div>
+          </div>
+          <div class="tmeta">
+            <span class="prio" :style="'--h:'+prio(t.priority).hue"><span class="pdot"></span><span x-text="prio(t.priority).label"></span></span>
+            <span class="due" x-show="t.due" :class="due(t).tone" x-text="due(t).label"></span>
+          </div>
+          <div class="tacts">
+            <button class="rb" @click="openEdit(t)" title="Редактировать" aria-label="Редактировать"><svg><use href="#i-pen"/></svg></button>
+            <button class="rb" @click="openDrawer(t)" title="Подробности" aria-label="Подробности"><svg><use href="#i-cr"/></svg></button>
+            <button class="rb dz" @click="remove(t.id)" title="Удалить" aria-label="Удалить"><svg><use href="#i-trash"/></svg></button>
+          </div>
+        </div>
+      </template>
+    </div>
+
+    <div class="empty" x-show="!visible.length && !items.length" x-cloak>
+      <svg class="art" viewBox="0 0 120 120" fill="none">
+        <rect x="26" y="16" width="68" height="92" rx="10" stroke="var(--vio2)" stroke-width="3"/>
+        <rect x="44" y="8" width="32" height="16" rx="6" fill="var(--surface2)" stroke="var(--cyan)" stroke-width="3"/>
+        <path d="M40 46h40M40 60h30M40 74h36" stroke="var(--muted)" stroke-width="3" stroke-linecap="round"/>
+        <path d="M84 84l6 6 12-13" stroke="var(--lime)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M14 34l3 3M104 24l-3 3M16 92l4-2" stroke="var(--amber)" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+      <h3>Задач пока нет</h3>
+      <p>Создайте первую — она сохранится в localStorage и переживёт перезагрузку страницы.</p>
+      <button class="btn btn-p" @click="openCreate()"><svg><use href="#i-plus"/></svg>Создать задачу</button>
+    </div>
+    <div class="empty" x-show="!visible.length && items.length" x-cloak>
+      <h3>Ничего не найдено</h3>
+      <p>По текущему фильтру и поисковому запросу задач нет.</p>
+      <button class="btn btn-g" @click="q=''; filter='all'">Сбросить фильтры</button>
+    </div>
+  </div>
+
+  <template x-teleport="body">
+    <div x-show="drawer.open" x-cloak>
+      <div class="scrim" x-show="drawer.open" x-transition.opacity.duration.200ms @click="closeDrawer()"></div>
+      <aside class="drawer" role="dialog" aria-modal="true" aria-label="Подробности задачи" x-show="drawer.open" x-transition:enter="reveal" x-transition:leave="reveal" style="--d:0s">
+        <template x-if="drawerItem">
+          <div style="display:contents">
+            <div class="dhead">
+              <span class="badge" :class="drawerItem.completed?'b-lime':'b-cyan'" x-text="drawerItem.completed?'Завершена':'В работе'"></span>
+              <h3>Задача</h3>
+              <button class="ibtn" @click="closeDrawer()" aria-label="Закрыть"><svg><use href="#i-x"/></svg></button>
+            </div>
+            <div class="dbody">
+              <div class="dtitle" x-text="drawerItem.title"></div>
+              <p class="ddesc" x-text="drawerItem.desc || 'Без описания'"></p>
+              <div class="mgrid">
+                <div class="mi"><div class="k">Приоритет</div><div class="v"><span class="prio" :style="'--h:'+prio(drawerItem.priority).hue"><span class="pdot"></span><span x-text="prio(drawerItem.priority).label"></span></span></div></div>
+                <div class="mi"><div class="k">Срок</div><div class="v" x-text="drawerItem.due ? due(drawerItem).label : 'Не задан'"></div></div>
+                <div class="mi" style="grid-column:1/-1"><div class="k">Теги</div>
+                  <div class="ttags" style="margin-top:2px">
+                    <template x-for="tag in drawerItem.tags" :key="tag"><span class="tag" :style="'--h:'+tagHue(tag)" x-text="'#'+tag"></span></template>
+                    <span x-show="!drawerItem.tags.length" style="font-size:12.5px;color:var(--muted)">—</span>
+                  </div>
+                </div>
+              </div>
+              <div class="tline">
+                <div class="tli"><b>Создана</b><span x-text="fmt(drawerItem.createdAt)"></span></div>
+                <div class="tli"><b>Обновлена</b><span x-text="fmt(drawerItem.updatedAt)"></span></div>
+                <div class="tli ok" x-show="drawerItem.completedAt"><b>Завершена</b><span x-text="fmt(drawerItem.completedAt)"></span></div>
+              </div>
+            </div>
+            <div class="dfoot">
+              <button class="btn" :class="drawerItem.completed?'btn-g':'btn-l'" @click="toggleDone(drawerItem.id)"><svg><use href="#i-check"/></svg><span x-text="drawerItem.completed?'В работу':'Завершить'"></span></button>
+              <button class="btn btn-g" @click="const t=drawerItem; closeDrawer(); openEdit(t)"><svg><use href="#i-pen"/></svg>Изменить</button>
+              <button class="btn btn-d" @click="remove(drawerItem.id)" style="margin-left:auto" aria-label="Удалить задачу"><svg><use href="#i-trash"/></svg></button>
+            </div>
+          </div>
+        </template>
+      </aside>
+    </div>
+  </template>
+
+  <template x-teleport="body">
+    <div x-show="modal.open" x-cloak>
+      <div class="scrim" x-show="modal.open" x-transition.opacity.duration.150ms @click="closeModal()"></div>
+      <div class="mwrap" @click.self="closeModal()">
+        <div class="modal" :class="{shake}" role="dialog" aria-modal="true" x-show="modal.open" x-transition:enter="reveal" x-transition:leave="reveal" style="--d:0s">
+          <div class="mhead">
+            <span class="badge b-vio" x-text="modal.mode==='create'?'CREATE':'EDIT'"></span>
+            <h3 x-text="modal.mode==='create'?'Новая задача':'Редактирование задачи'"></h3>
+            <button class="ibtn" @click="closeModal()" aria-label="Закрыть"><svg><use href="#i-x"/></svg></button>
+          </div>
+          <form class="form" @submit.prevent="submit()" novalidate>
+            <div>
+              <label class="lbl" for="f-title">Название <span class="cc" :class="{over:form.title.trim().length>120}" x-text="form.title.trim().length+'/120'"></span></label>
+              <input id="f-title" class="inp" :class="{err:errors.title}" x-ref="fTitle" x-model="form.title" @input="live()" placeholder="Например: подключить Swagger UI" maxlength="140">
+              <div class="errm" x-show="errors.title"><svg><use href="#i-alert"/></svg><span x-text="errors.title"></span></div>
+            </div>
+            <div>
+              <label class="lbl" for="f-desc">Описание <span class="cc" :class="{over:form.desc.length>500}" x-text="form.desc.length+'/500'"></span></label>
+              <textarea id="f-desc" class="inp" :class="{err:errors.desc}" rows="3" x-model="form.desc" @input="live()" placeholder="Детали и критерии готовности…"></textarea>
+              <div class="errm" x-show="errors.desc"><svg><use href="#i-alert"/></svg><span x-text="errors.desc"></span></div>
+            </div>
+            <div class="f2">
+              <div>
+                <span class="lbl">Приоритет</span>
+                <div class="pseg">
+                  <template x-for="p in ['low','medium','high']" :key="p">
+                    <button type="button" class="popt" :class="{active:form.priority===p}" :style="'--h:'+prio(p).hue" @click="form.priority=p; live()"><span class="pdot"></span><span x-text="prio(p).label"></span></button>
+                  </template>
+                </div>
+                <div class="errm" x-show="errors.priority"><svg><use href="#i-alert"/></svg><span x-text="errors.priority"></span></div>
+              </div>
+              <div>
+                <label class="lbl" for="f-due">Срок</label>
+                <input id="f-due" type="date" class="inp" :class="{err:errors.due}" x-model="form.due" @input="live()">
+                <div class="errm" x-show="errors.due"><svg><use href="#i-alert"/></svg><span x-text="errors.due"></span></div>
+              </div>
+            </div>
+            <div>
+              <label class="lbl" for="f-tags">Теги · через запятую, до 5</label>
+              <input id="f-tags" class="inp" :class="{err:errors.tags}" x-model="form.tags" @input="live()" placeholder="backend, express, swagger">
+              <div class="tprev" x-show="formTags.length">
+                <template x-for="tag in formTags" :key="tag"><span class="tag" :style="'--h:'+tagHue(tag)" x-text="'#'+tag"></span></template>
+              </div>
+              <div class="errm" x-show="errors.tags"><svg><use href="#i-alert"/></svg><span x-text="errors.tags"></span></div>
+            </div>
+            <div class="mfoot">
+              <button type="button" class="btn btn-g" @click="closeModal()">Отмена</button>
+              <button type="submit" class="btn btn-p"><svg><use href="#i-check"/></svg><span x-text="modal.mode==='create'?'Создать задачу':'Сохранить'"></span></button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </template>
+</section>
+
+<!-- ═══════════════ №27 · USERS API ═══════════════ -->
+<section class="panel" x-data="users" x-show="$store.ui.tab==='api'" x-cloak x-transition:enter="reveal">
+  <div class="phead reveal">
+    <div>
+      <div class="eyebrow">Практическое занятие №27</div>
+      <h1 class="h1">Users <span class="g">REST API</span></h1>
+      <p class="sub">Node.js + Express: GET / GET&nbsp;by&nbsp;id / POST / PUT / DELETE, валидация Joi, логирование morgan, middleware аутентификации, обработка ошибок и Swagger. Без запущенного сервера работает встроенный демо-сервер с той же семантикой.</p>
+    </div>
+    <div class="badges">
+      <span class="badge" :class="mode==='live'?'b-lime':'b-amber'"><svg><use href="#i-server"/></svg><span x-text="mode==='live'?'Express · подключено':mode==='embedded'?'Встроенный демо-сервер':'Подключение…'"></span></span>
+      <span class="badge b-vio">Joi</span><span class="badge b-cyan">morgan</span>
+    </div>
+  </div>
+
+  <div class="card auth reveal" style="--d:.05s">
+    <div class="authrow">
+      <span class="authlbl"><svg><use href="#i-shield"/></svg>Аутентификация</span>
+      <span class="badge" :class="authState.tone" x-text="authState.label"></span>
+      <div class="tokwrap">
+        <input class="inp" :type="auth.show?'text':'password'" x-model="auth.token" placeholder="Bearer-токен" aria-label="Bearer-токен">
+        <button class="eye" @click="auth.show=!auth.show" :aria-label="auth.show?'Скрыть токен':'Показать токен'">
+          <svg x-show="!auth.show"><use href="#i-eye"/></svg><svg x-show="auth.show" x-cloak><use href="#i-eyeoff"/></svg>
+        </button>
+      </div>
+      <button class="btn btn-g btn-s" @click="auth.token=TOKEN">Демо-токен</button>
+      <button class="btn btn-g btn-s" @click="auth.token=''">Очистить</button>
+      <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:var(--muted);cursor:pointer">
+        <button class="switch" :class="{on:auth.send}" @click="auth.send=!auth.send" role="switch" :aria-checked="auth.send" aria-label="Отправлять заголовок Authorization"></button>
+        Authorization
+      </label>
+    </div>
+    <div class="authhint">Authorization: Bearer study-token-2026 · обязателен для POST / PUT / DELETE · GET — публичный</div>
+  </div>
+
+  <div class="apigrid">
+    <div class="apicol reveal" style="--d:.1s">
+      <div class="card">
+        <div class="chead">
+          <span class="ctitle"><svg><use href="#i-server"/></svg>Пользователи</span>
+          <span class="badge b-slate" x-text="list.length"></span>
+          <button class="btn btn-p btn-s" @click="openCreate()" style="margin-left:auto"><svg><use href="#i-uplus"/></svg>Пользователь</button>
+        </div>
+        <div class="utb">
+          <div class="sw">
+            <svg class="sico"><use href="#i-search"/></svg>
+            <input class="inp" type="search" x-model.debounce.120ms="q" placeholder="Поиск: имя или email…" aria-label="Поиск пользователей">
+          </div>
+          <select class="sel" x-model="role" aria-label="Фильтр по роли">
+            <option value="all">Все роли</option><option value="admin">admin</option><option value="editor">editor</option><option value="viewer">viewer</option>
+          </select>
+          <select class="sel" x-model="sort" aria-label="Сортировка пользователей">
+            <option value="created">Сначала новые</option><option value="name">По имени</option><option value="role">По роли</option>
+          </select>
+          <button class="ibtn" @click="refresh()" title="Обновить · GET /users" aria-label="Обновить"><svg><use href="#i-refresh"/></svg></button>
+        </div>
+        <div>
+          <div class="uhead"><span></span><span>Имя</span><span>Email</span><span>Роль</span><span>Создан</span><span style="text-align:right">Действия</span></div>
+          <template x-if="loading"><div><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div></template>
+          <template x-if="!loading">
+            <div>
+              <template x-for="(u,i) in visible" :key="u.id">
+                <div class="urow" :style="'--d:'+Math.min(i*0.035,0.3)+'s'" :class="{removing:removing.includes(u.id), recent:recentId===u.id}" @click="openDrawer(u)">
+                  <span class="ava" :style="'background:'+avatar(u)" x-text="initials(u)"></span>
+                  <span class="uname" x-text="u.name"></span>
+                  <span class="umail" x-text="u.email"></span>
+                  <span class="role" :class="u.role" x-text="u.role"></span>
+                  <span class="udate" x-text="fmt(u.createdAt)"></span>
+                  <span class="uacts">
+                    <button class="rb" @click.stop="openEdit(u)" title="PUT · редактировать" aria-label="Редактировать"><svg><use href="#i-pen"/></svg></button>
+                    <button class="rb dz" @click.stop="remove(u)" title="DELETE · удалить" aria-label="Удалить"><svg><use href="#i-trash"/></svg></button>
+                  </span>
+                </div>
+              </template>
+              <div class="uempty" x-show="!visible.length">Никого не найдено — измените поиск или фильтр роли.</div>
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="chead"><span class="ctitle"><svg><use href="#i-send"/></svg>Песочница endpoint’а</span>
+          <span style="margin-left:auto;font-family:var(--fm);font-size:10.5px;color:var(--muted)">прямые запросы к API</span>
+        </div>
+        <div class="sandbox">
+          <div class="presets">
+            <template x-for="p in presets" :key="p.label"><button class="pchip" :class="{warn:p.warn}" @click="fill(p)" x-text="p.label"></button></template>
+          </div>
+          <div class="sbrow">
+            <select class="sel" x-model="sb.method" aria-label="HTTP-метод"><option>GET</option><option>POST</option><option>PUT</option><option>DELETE</option></select>
+            <input class="inp" x-model="sb.path" x-ref="sbPath" placeholder="/users/1" aria-label="Путь запроса" @keydown.enter="send()">
+            <button class="btn btn-p" @click="send()" :disabled="sb.busy">
+              <template x-if="!sb.busy"><svg><use href="#i-send"/></svg></template>
+              <template x-if="sb.busy"><span class="spin"></span></template>Send
+            </button>
+          </div>
+          <textarea class="inp sbbody" x-show="sb.method==='POST'||sb.method==='PUT'" x-model="sb.body" placeholder='{"name":"…","email":"…","role":"editor"}' aria-label="Тело запроса JSON" spellcheck="false"></textarea>
+          <div class="resp" x-show="sb.resp" x-cloak>
+            <template x-if="sb.resp">
+              <div style="display:contents">
+                <div class="rhead">
+                  <span class="rstat" :class="stClass(sb.resp.status)" x-text="sb.resp.status"></span>
+                  <span x-text="sb.resp.ms+' мс'"></span>
+                  <span style="margin-left:auto;color:var(--muted)" x-text="sb.resp.label"></span>
+                </div>
+                <pre class="json" x-html="sb.resp.html"></pre>
+              </div>
+            </template>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="apicol reveal" style="--d:.14s">
+      <div class="card">
+        <div class="chead">
+          <span class="ctitle"><svg><use href="#i-list"/></svg>Консоль запросов</span>
+          <span class="badge b-slate" x-text="log.length"></span>
+          <button class="btn btn-g btn-x" @click="log=[]" style="margin-left:auto">Очистить</button>
+        </div>
+        <div class="console" x-ref="console" aria-live="polite">
+          <template x-for="l in log" :key="l.id">
+            <div class="logl">
+              <span class="mchip" :class="l.method" x-text="l.method"></span>
+              <span class="lpath" x-text="l.path"></span>
+              <span class="st" :class="stClass(l.status)" x-text="l.status"></span>
+              <span class="lms" x-text="l.ms+' ms · '+l.bytes+'b'"></span>
+            </div>
+          </template>
+          <div class="lempty" x-show="!log.length">morgan-формат: METHOD path STATUS time · size — запросы появятся здесь…</div>
+        </div>
+      </div>
+
+      <div class="card" style="padding:17px 19px">
+        <div class="ctitle" style="margin-bottom:12px"><svg><use href="#i-shield"/></svg>Что демонстрирует стенд</div>
+        <div class="howto">
+          <div><span class="badge b-lime" style="margin-right:7px">201</span>POST с валидным токеном и Joi-схемой создаёт пользователя.</div>
+          <div><span class="badge b-amber" style="margin-right:7px">401</span>Без заголовка Authorization middleware отклоняет изменение данных.</div>
+          <div><span class="badge b-amber" style="margin-right:7px">422</span>Joi возвращает details[] — ошибки подсвечиваются прямо в форме.</div>
+          <div><span class="badge b-red" style="margin-right:7px">409</span>Занятый email, <span class="badge b-red" style="margin:0 4px">404</span>несуществующий id, битый JSON → 400.</div>
+          <div><span class="badge b-cyan" style="margin-right:7px">LIVE</span><code class="mono">npm start</code> — клиент сам переключится на реальный Express и Swagger UI.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <template x-teleport="body">
+    <div x-show="drawer.open" x-cloak>
+      <div class="scrim" x-show="drawer.open" x-transition.opacity.duration.200ms @click="closeDrawer()"></div>
+      <aside class="drawer" role="dialog" aria-modal="true" aria-label="Пользователь" x-show="drawer.open" x-transition:enter="reveal" x-transition:leave="reveal" style="--d:0s">
+        <template x-if="drawerUser">
+          <div style="display:contents">
+            <div class="dhead">
+              <span class="ava" :style="'background:'+avatar(drawerUser)" x-text="initials(drawerUser)"></span>
+              <h3 x-text="'GET /users/'+drawerUser.id"></h3>
+              <button class="ibtn" @click="closeDrawer()" aria-label="Закрыть"><svg><use href="#i-x"/></svg></button>
+            </div>
+            <div class="dbody">
+              <div class="dtitle" x-text="drawerUser.name"></div>
+              <div class="mgrid">
+                <div class="mi"><div class="k">Роль</div><div class="v"><span class="role" :class="drawerUser.role" x-text="drawerUser.role"></span></div></div>
+                <div class="mi"><div class="k">Возраст</div><div class="v" x-text="drawerUser.age != null ? drawerUser.age : '—'"></div></div>
+                <div class="mi" style="grid-column:1/-1"><div class="k">Email</div><div class="v mono" x-text="drawerUser.email"></div></div>
+                <div class="mi"><div class="k">Создан</div><div class="v" style="font-size:12px" x-text="fmt(drawerUser.createdAt)"></div></div>
+                <div class="mi"><div class="k">Обновлён</div><div class="v" style="font-size:12px" x-text="fmt(drawerUser.updatedAt)"></div></div>
+              </div>
+              <div class="resp">
+                <div class="rhead"><span class="rstat s2">200</span><span>application/json</span></div>
+                <pre class="json" x-html="hl(drawerUser)"></pre>
+              </div>
+            </div>
+            <div class="dfoot">
+              <button class="btn btn-g" @click="const u=drawerUser; closeDrawer(); openEdit(u)"><svg><use href="#i-pen"/></svg>PUT · изменить</button>
+              <button class="btn btn-d" @click="remove(drawerUser)" style="margin-left:auto"><svg><use href="#i-trash"/></svg>DELETE</button>
+            </div>
+          </div>
+        </template>
+      </aside>
+    </div>
+  </template>
+
+  <template x-teleport="body">
+    <div x-show="modal.open" x-cloak>
+      <div class="scrim" x-show="modal.open" x-transition.opacity.duration.150ms @click="closeModal()"></div>
+      <div class="mwrap" @click.self="closeModal()">
+        <div class="modal" :class="{shake}" role="dialog" aria-modal="true" x-show="modal.open" x-transition:enter="reveal" x-transition:leave="reveal" style="--d:0s">
+          <div class="mhead">
+            <span class="badge" :class="modal.mode==='create'?'b-lime':'b-amber'" x-text="modal.mode==='create'?'POST /users':'PUT /users/'+modal.id"></span>
+            <h3 x-text="modal.mode==='create'?'Новый пользователь':'Редактирование'"></h3>
+            <button class="ibtn" @click="closeModal()" aria-label="Закрыть"><svg><use href="#i-x"/></svg></button>
+          </div>
+          <form class="form" @submit.prevent="submit()" novalidate>
+            <div>
+              <label class="lbl" for="u-name">Имя · 2–50 символов</label>
+              <input id="u-name" class="inp" :class="{err:errors.name}" x-ref="uName" x-model="form.name" @input="live()" placeholder="Анна Соколова">
+              <div class="errm" x-show="errors.name"><svg><use href="#i-alert"/></svg><span x-text="errors.name"></span></div>
+            </div>
+            <div>
+              <label class="lbl" for="u-email">Email · уникальный</label>
+              <input id="u-email" class="inp" :class="{err:errors.email}" x-model="form.email" @input="live()" placeholder="anna@sprintlab.dev" style="font-family:var(--fm);font-size:13px">
+              <div class="errm" x-show="errors.email"><svg><use href="#i-alert"/></svg><span x-text="errors.email"></span></div>
+            </div>
+            <div class="f2">
+              <div>
+                <label class="lbl" for="u-role">Роль</label>
+                <select id="u-role" class="sel" :class="{err:errors.role}" x-model="form.role" @change="live()">
+                  <option value="viewer">viewer</option><option value="editor">editor</option><option value="admin">admin</option>
+                </select>
+                <div class="errm" x-show="errors.role"><svg><use href="#i-alert"/></svg><span x-text="errors.role"></span></div>
+              </div>
+              <div>
+                <label class="lbl" for="u-age">Возраст · 16–100</label>
+                <input id="u-age" type="number" class="inp" :class="{err:errors.age}" x-model="form.age" @input="live()" placeholder="необязательно">
+                <div class="errm" x-show="errors.age"><svg><use href="#i-alert"/></svg><span x-text="errors.age"></span></div>
+              </div>
+            </div>
+            <div class="mfoot">
+              <button type="button" class="btn btn-g" @click="closeModal()">Отмена</button>
+              <button type="submit" class="btn btn-p"><svg><use href="#i-send"/></svg><span x-text="modal.mode==='create'?'POST · создать':'PUT · сохранить'"></span></button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </template>
+</section>
+
+<!-- ═══════════════ API DOCS ═══════════════ -->
+<section class="panel" x-data="docs" x-show="$store.ui.tab==='docs'" x-cloak x-transition:enter="reveal">
+  <div class="phead reveal">
+    <div><div class="eyebrow">Практическое №27 · документация</div><h1 class="h1">API <span class="g">Docs</span></h1></div>
+    <div class="badges">
+      <span class="badge b-vio">OpenAPI 3.0.3</span>
+      <button class="btn btn-g btn-s" @click="download()"><svg><use href="#i-dl"/></svg>openapi.json</button>
+      <a class="btn btn-g btn-s" :href="$store.ui.mode==='live'?'/api-docs':'http://localhost:3000/api-docs'" target="_blank" rel="noopener"><svg><use href="#i-ext"/></svg>Swagger UI</a>
+    </div>
+  </div>
+
+  <div class="card dintro reveal" style="--d:.05s">
+    <div style="flex:1;min-width:260px">
+      <div class="ctitle" style="font-size:16px"><svg><use href="#i-book"/></svg><span x-text="spec.info.title"></span><span class="badge b-cyan" x-text="'v'+spec.info.version"></span></div>
+      <p x-text="spec.info.description"></p>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <span class="badge b-slate"><svg><use href="#i-server"/></svg><span x-text="base()"></span></span>
+      <span class="badge b-amber"><svg><use href="#i-lock"/></svg>bearerAuth · study-token-2026</span>
+    </div>
+  </div>
+
+  <div class="reveal" style="--d:.1s">
+    <template x-for="e in endpoints" :key="e.key">
+      <div class="ep">
+        <button class="epr" @click="open[e.key]=!open[e.key]" :aria-expanded="!!open[e.key]">
+          <span class="meth" :class="e.method" x-text="e.method.toUpperCase()"></span>
+          <span class="epp" x-text="e.path"></span>
+          <span class="eps" x-text="e.op.summary"></span>
+          <svg class="lock" x-show="secured(e.op)"><use href="#i-lock"/></svg>
+          <svg class="chev" :class="{open:open[e.key]}"><use href="#i-cd"/></svg>
+        </button>
+        <div class="epb" x-show="open[e.key]" x-cloak x-transition:enter="reveal" style="--d:0s">
+          <div class="sec" x-show="e.op.description"><p style="font-size:13px;color:var(--muted)" x-text="e.op.description"></p></div>
+          <div class="sec" x-show="e.params.length">
+            <h5>Параметры пути</h5>
+            <table class="tbl"><thead><tr><th>Параметр</th><th>Тип</th><th>Обяз.</th><th>Описание</th></tr></thead><tbody>
+              <template x-for="p in e.params" :key="p.name"><tr><td class="mono" x-text="p.name"></td><td class="mono" x-text="p.schema.type"></td><td><span class="req" x-show="p.required">да</span></td><td x-text="p.description"></td></tr></template>
+            </tbody></table>
+          </div>
+          <div class="sec" x-show="bodySchema(e.op)">
+            <h5>Тело запроса · <span class="mono" style="color:var(--vio-ink)" x-text="bodySchema(e.op)"></span></h5>
+            <table class="tbl"><thead><tr><th>Поле</th><th>Тип</th><th>Обяз.</th><th>Правила Joi</th></tr></thead><tbody>
+              <template x-for="r in rows(bodySchema(e.op))" :key="r.field">
+                <tr><td class="mono" x-text="r.field"></td><td class="mono" x-text="r.type"></td><td><span :class="r.required?'req':'opt'" x-text="r.required?'да':'нет'"></span></td><td class="mono" style="color:var(--cyan-ink)" x-text="r.rules||'—'"></td></tr>
+              </template>
+            </tbody></table>
+          </div>
+          <div class="sec">
+            <h5>Ответы</h5>
+            <div class="rcodes">
+              <template x-for="c in codes(e.op)" :key="c"><span class="badge" :class="c<300?'b-lime':c<500?'b-amber':'b-red'" x-text="c+' · '+e.op.responses[c].description"></span></template>
+            </div>
+            <div class="code" style="margin-top:10px" x-show="sample(e)" x-text="sample(e)"></div>
+          </div>
+          <div class="eacts">
+            <button class="btn btn-p btn-s" @click="tryIt(e)"><svg><use href="#i-play"/></svg>Попробовать</button>
+            <button class="btn btn-g btn-s" @click="copy(curl(e))"><svg><use href="#i-copy"/></svg>Скопировать cURL</button>
+          </div>
+          <div class="sec"><h5>cURL</h5><div class="code" x-text="curl(e)"></div></div>
+        </div>
+      </div>
+    </template>
+  </div>
+
+  <div class="reveal" style="--d:.14s">
+    <h2 style="font-family:var(--fd);font-size:17px;font-weight:700;margin:22px 0 0">Схемы компонентов</h2>
+    <div class="sgrid">
+      <template x-for="name in schemaNames" :key="name">
+        <div class="card scard">
+          <h4 x-text="name"></h4>
+          <table class="tbl"><thead><tr><th>Поле</th><th>Тип</th><th>Правила</th></tr></thead><tbody>
+            <template x-for="r in rows(name)" :key="r.field">
+              <tr><td class="mono" x-text="r.field"></td><td class="mono" x-text="r.type"></td><td class="mono" style="color:var(--muted);font-size:10.5px" x-text="(r.required?'required · ':'')+r.rules"></td></tr>
+            </template>
+          </tbody></table>
+        </div>
+      </template>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <span>СПРИНТ·ЛАБ · Практическая №26 — Alpine.js · Практическая №27 — Node.js, Express, Joi, morgan, Swagger</span>
+  <span class="keys"><span><span class="kbd">N</span> новая задача</span><span><span class="kbd">/</span> поиск</span><span><span class="kbd">1–3</span> вкладки</span><span><span class="kbd">Esc</span> закрыть</span></span>
+</footer>
+
+<div class="toasts">
+  <template x-for="t in $store.ui.toasts" :key="t.id">
+    <div class="toast" :class="t.type" role="status" x-transition:enter="reveal" x-transition:leave="reveal" style="--d:0s">
+      <span class="tico">
+        <svg x-show="t.type==='success'"><use href="#i-check"/></svg>
+        <svg x-show="t.type==='error'"><use href="#i-alert"/></svg>
+        <svg x-show="t.type==='warn'"><use href="#i-alert"/></svg>
+        <svg x-show="t.type==='info'"><use href="#i-info"/></svg>
+      </span>
+      <span class="tmsg" x-text="t.msg"></span>
+      <button class="tact" x-show="t.action" x-text="t.action" @click="$store.ui.act(t)"></button>
+      <button class="tx" @click="$store.ui.dismiss(t.id)" aria-label="Закрыть уведомление"><svg><use href="#i-x"/></svg></button>
+      <span class="tbar" :style="'animation-duration:'+t.timeout+'ms'"></span>
+    </div>
+  </template>
+</div>
+
+<script>
+/* ══════════════════════ утилиты ══════════════════════ */
+const TOKEN = 'study-token-2026';
+const K_TASKS = 'sprintlab.tasks.v1', K_VIEWS = 'sprintlab.views.v1', K_PREFS = 'sprintlab.prefs.v1';
+const PRIOS = ['low', 'medium', 'high'];
+const PW = { high: 3, medium: 2, low: 1 };
+const PM = { high: { label: 'Высокий', hue: 'var(--red)' }, medium: { label: 'Средний', hue: 'var(--amber)' }, low: { label: 'Низкий', hue: 'var(--cyan)' } };
+const TAG_HUES = ['var(--vio2)', 'var(--cyan)', 'var(--lime)', 'var(--amber)', 'var(--mag)', 'var(--blue)'];
+const ACT_HUES = ['#7C5CFF', '#5B8CFF', '#2DD4FF', '#A8E63C', '#FFB224', '#F06CFF', '#FF4D6D'];
+const AVA = [['#8A63FF', '#5A6BFF'], ['#2DD4FF', '#2A9DF4'], ['#A8E63C', '#5FA800'], ['#FFB224', '#F0762B'], ['#F06CFF', '#B44BE0'], ['#FF4D6D', '#C22646']];
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const nowISO = () => new Date().toISOString();
+const norm = (s) => String(s == null ? '' : s).trim().replace(/\s+/g, ' ');
+const trunc = (s, n = 32) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const dayKey = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const dayISO = (off = 0) => { const n = new Date(); return dayKey(new Date(n.getFullYear(), n.getMonth(), n.getDate() + off)); };
+const plural = (n) => { const a = Math.abs(n) % 100, b = a % 10; return a > 10 && a < 20 ? 'задач' : b > 1 && b < 5 ? 'задачи' : b === 1 ? 'задача' : 'задач'; };
+const fmt = (iso) => { if (!iso) return '—'; const d = new Date(iso); return isNaN(d) ? '—' : d.toLocaleDateString('ru-RU', { day: '2-digit', month: 'short' }) + ', ' + d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }); };
+const load = (k, fb) => { try { const r = localStorage.getItem(k); return r == null ? fb : JSON.parse(r); } catch (_) { return fb; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (_) { return false; } };
+const prefs = (patch) => save(K_PREFS, { ...load(K_PREFS, {}), ...patch });
+const tagHue = (t) => TAG_HUES[[...String(t)].reduce((s, c) => s + c.charCodeAt(0), 0) % TAG_HUES.length];
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+function hl(v) {
+  return esc(JSON.stringify(v, null, 2)).replace(/("(\\u[a-fA-F0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g, (m) => {
+    let c = 'j-num';
+    if (/^"/.test(m)) c = /:$/.test(m) ? 'j-key' : 'j-str';
+    else if (/true|false/.test(m)) c = 'j-bool';
+    else if (/null/.test(m)) c = 'j-null';
+    return '<span class="' + c + '">' + m + '</span>';
+  });
+}
+function parseTags(str) {
+  const seen = new Set();
+  return String(str || '').split(',').map((t) => t.trim().slice(0, 20)).filter((t) => t && !seen.has(t.toLowerCase()) && seen.add(t.toLowerCase())).slice(0, 5);
+}
+function validateTask(f) {
+  const e = {}, title = norm(f.title);
+  if (!title) e.title = 'Введите название задачи';
+  else if (title.length < 3) e.title = 'Минимум 3 символа';
+  else if (title.length > 120) e.title = 'Максимум 120 символов';
+  const desc = String(f.desc || '').trim();
+  if (desc.length > 500) e.desc = 'Максимум 500 символов';
+  const priority = f.priority || 'medium';
+  if (!PRIOS.includes(priority)) e.priority = 'Приоритет: low / medium / high';
+  const due = String(f.due || '').trim();
+  if (due && (!/^\d{4}-\d{2}-\d{2}$/.test(due) || isNaN(Date.parse(due)))) e.due = 'Некорректная дата';
+  if (String(f.tags || '').split(',').filter((t) => t.trim()).length > 5) e.tags = 'Не более 5 тегов';
+  return { ok: !Object.keys(e).length, errors: e, value: { title, desc, priority, due, tags: parseTags(f.tags) } };
+}
+function validateUser(f) {
+  const e = {}, name = norm(f.name);
+  if (!name) e.name = 'Введите имя';
+  else if (name.length < 2) e.name = 'Минимум 2 символа';
+  else if (name.length > 50) e.name = 'Максимум 50 символов';
+  const email = String(f.email || '').trim().toLowerCase();
+  if (!email) e.email = 'Введите email';
+  else if (!EMAIL_RE.test(email)) e.email = 'Некорректный email';
+  if (!['admin', 'editor', 'viewer'].includes(f.role)) e.role = 'Роль: admin / editor / viewer';
+  let age;
+  if (f.age !== '' && f.age != null) {
+    age = Number(f.age);
+    if (!Number.isInteger(age) || age < 16 || age > 100) { e.age = 'Возраст: целое число 16–100'; age = undefined; }
+  }
+  return { ok: !Object.keys(e).length, errors: e, value: { name, email, role: f.role, ...(age != null ? { age } : {}) } };
+}
+function dueInfo(t) {
+  if (!t.due) return { label: '', tone: '' };
+  const n = new Date(), today = new Date(n.getFullYear(), n.getMonth(), n.getDate());
+  const diff = Math.round((Date.parse(t.due) - today.getTime()) / 86400000);
+  const short = new Date(t.due).toLocaleDateString('ru-RU', { day: '2-digit', month: 'short' });
+  if (t.completed) return { label: short, tone: 'd-mut' };
+  if (diff < 0) return { label: 'Просрочено ' + Math.abs(diff) + ' дн', tone: 'd-red' };
+  if (diff === 0) return { label: 'Сегодня', tone: 'd-amber' };
+  if (diff === 1) return { label: 'Завтра', tone: 'd-amber' };
+  if (diff <= 7) return { label: 'Через ' + diff + ' дн', tone: 'd-mut' };
+  return { label: short, tone: 'd-mut' };
+}
+function seedTasks() {
+  const mk = (title, desc, priority, tags, dueOff, doneOff) => {
+    const ts = new Date(Date.now() + (dueOff - 3) * 86400000).toISOString();
+    return {
+      id: uid(), title, desc, priority, tags, due: dayISO(dueOff),
+      completed: doneOff !== null, createdAt: ts, updatedAt: ts,
+      completedAt: doneOff !== null ? new Date(Date.now() + doneOff * 86400000 + 36000000).toISOString() : null,
+    };
+  };
+  return [
+    mk('CRUD задач: форма, валидация, drawer', 'Создание и редактирование в модальном окне, подробности — в боковой панели.', 'high', ['ui', 'crud'], 0, null),
+    mk('Express: REST /users и Joi-валидация', 'Пять endpoint’ов, схема name/email/role/age, ответы 201/422.', 'high', ['backend', 'express'], -1, null),
+    mk('Morgan-логирование и auth-middleware', 'Лог каждого запроса и Bearer-проверка на модифицирующих методах.', 'medium', ['backend', 'security'], 1, null),
+    mk('Обработка ошибок 400 / 401 / 404 / 409 / 422', 'Единый обработчик: битый JSON, отсутствие токена, занятый email.', 'medium', ['backend', 'errors'], 2, null),
+    mk('Swagger-документация API', 'OpenAPI 3.0 и Swagger UI на /api-docs, примеры запросов и ответов.', 'low', ['docs', 'swagger'], 3, null),
+    mk('Анимации появления и удаления', 'Плавный вход строк, exit-анимация и вспышка при завершении задачи.', 'low', ['ui', 'motion'], -1, -1),
+    mk('localStorage: сохранение и восстановление', 'Состояние задач, видов и настроек переживает перезагрузку страницы.', 'medium', ['state'], -1, -1),
+    mk('Утилиты фильтрации и поиска', 'Чистые функции: статус, подстрока, сортировка, статистика.', 'medium', ['utils'], -3, -3),
+    mk('Подключить Alpine.js и состояние', 'Реактивные компоненты, store интерфейса, горячие клавиши.', 'high', ['alpine', 'state'], -4, -4),
+    mk('Сверстать каркас и навигацию', 'Шапка, вкладки практических, палитра, типографика, фоновые слои.', 'high', ['ui', 'alpine'], -6, -6),
+  ];
+}
+
+/* ══════════════════════ встроенный демо-сервер (семантика Express) ══════════════════════ */
+const SEED_USERS = [
+  { id: 1, name: 'Анна Соколова', email: 'anna@sprintlab.dev', role: 'admin', age: 29, createdAt: '2026-11-20T09:00:00.000Z', updatedAt: null },
+  { id: 2, name: 'Дмитрий Орлов', email: 'dmitry@sprintlab.dev', role: 'editor', age: 34, createdAt: '2026-11-22T11:30:00.000Z', updatedAt: null },
+  { id: 3, name: 'Мария Ковалёва', email: 'maria@sprintlab.dev', role: 'editor', age: 26, createdAt: '2026-11-25T14:10:00.000Z', updatedAt: null },
+  { id: 4, name: 'Игорь Савельев', email: 'igor@sprintlab.dev', role: 'viewer', age: 41, createdAt: '2026-11-28T08:45:00.000Z', updatedAt: null },
+  { id: 5, name: 'Ольга Лебедева', email: 'olga@sprintlab.dev', role: 'viewer', createdAt: '2026-12-02T16:20:00.000Z', updatedAt: null },
+  { id: 6, name: 'Тимур Гареев', email: 'timur@sprintlab.dev', role: 'viewer', age: 22, createdAt: '2026-12-05T10:05:00.000Z', updatedAt: null },
+];
+function demoServer() {
+  let users = SEED_USERS.map((u) => ({ ...u })), nextId = 7;
+  const find = (id) => users.find((u) => u.id === id);
+  const taken = (email, not) => users.some((u) => u.email === email && u.id !== not);
+  return {
+    async handle(method, path, o = {}) {
+      const t0 = performance.now();
+      await sleep(45 + Math.random() * 95);
+      const done = (status, data) => ({ status, data, ms: Math.round((performance.now() - t0) * 10) / 10 });
+      method = String(method).toUpperCase();
+      path = String(path || '').split('?')[0].replace(/\/+$/, '') || '/';
+      let body = o.body;
+      if (typeof body === 'string') { try { body = JSON.parse(body); } catch (_) { return done(400, { error: 'Bad Request', message: 'Некорректный JSON в теле запроса' }); } }
+      body = body || {};
+      const auth = () => {
+        if (o.send === false || !o.token) return done(401, { error: 'Unauthorized', message: 'Заголовок Authorization отсутствует' });
+        if (o.token !== TOKEN) return done(401, { error: 'Unauthorized', message: 'Неверный Bearer-токен' });
+        return null;
+      };
+      if (path === '/health' && method === 'GET') return done(200, { ok: true, service: 'sprintlab-users', mode: 'embedded' });
+      if (path === '/users') {
+        if (method === 'GET') return done(200, users.slice());
+        if (method === 'POST') {
+          const un = auth(); if (un) return un;
+          const v = validateUser(body);
+          if (!v.ok) return done(422, { error: 'Validation Failed', details: Object.entries(v.errors).map(([p, m]) => ({ path: p, message: m })) });
+          if (taken(v.value.email)) return done(409, { error: 'Conflict', message: 'Пользователь с таким email уже существует' });
+          const u = { id: nextId++, ...v.value, createdAt: nowISO(), updatedAt: null };
+          users.push(u);
+          return done(201, u);
+        }
+        return done(405, { error: 'Method Not Allowed', message: method + ' ' + path + ' не поддерживается' });
+      }
+      const m = path.match(/^\/users\/(\d+)$/);
+      if (m) {
+        const id = Number(m[1]), u = find(id);
+        if (method === 'GET') return u ? done(200, u) : done(404, { error: 'Not Found', message: 'Пользователь не найден' });
+        if (method === 'PUT') {
+          const un = auth(); if (un) return un;
+          const v = validateUser(body);
+          if (!v.ok) return done(422, { error: 'Validation Failed', details: Object.entries(v.errors).map(([p, ms2]) => ({ path: p, message: ms2 })) });
+          if (!u) return done(404, { error: 'Not Found', message: 'Пользователь не найден' });
+          if (taken(v.value.email, id)) return done(409, { error: 'Conflict', message: 'Email занят другим пользователем' });
+          delete u.age;
+          Object.assign(u, v.value, { updatedAt: nowISO() });
+          return done(200, { ...u });
+        }
+        if (method === 'DELETE') {
+          const un = auth(); if (un) return un;
+          if (!u) return done(404, { error: 'Not Found', message: 'Пользователь не найден' });
+          users = users.filter((x) => x.id !== id);
+          return done(204, null);
+        }
+        return done(405, { error: 'Method Not Allowed', message: method + ' ' + path + ' не поддерживается' });
+      }
+      return done(404, { error: 'Not Found', message: 'Маршрут ' + method + ' ' + path + ' не найден' });
+    },
+  };
+}
+
+/* ══════════════════════ OpenAPI (fallback для демо-режима) ══════════════════════ */
+const errRes = (description, message) => ({ description, content: { 'application/json': { example: { error: description, message } } } });
+const SPEC = {
+  openapi: '3.0.3',
+  info: { title: 'SprintLab Users API', version: '1.0.0', description: 'REST API управления пользователями — практическое занятие №27. Node.js + Express, валидация Joi, логирование morgan, Bearer-аутентификация и централизованная обработка ошибок. Методы POST / PUT / DELETE требуют заголовок Authorization: Bearer study-token-2026.' },
+  servers: [{ url: 'http://localhost:3000' }],
+  components: {
+    schemas: {
+      User: { type: 'object', properties: {
+        id: { type: 'integer', description: 'Идентификатор' }, name: { type: 'string', minLength: 2, maxLength: 50 }, email: { type: 'string', format: 'email' },
+        role: { type: 'string', enum: ['admin', 'editor', 'viewer'] }, age: { type: 'integer', minimum: 16, maximum: 100, nullable: true },
+        createdAt: { type: 'string', format: 'date-time' }, updatedAt: { type: 'string', format: 'date-time', nullable: true } } },
+      UserInput: { type: 'object', required: ['name', 'email', 'role'], properties: {
+        name: { type: 'string', minLength: 2, maxLength: 50, description: 'Имя' }, email: { type: 'string', format: 'email', description: 'Уникальный email' },
+        role: { type: 'string', enum: ['admin', 'editor', 'viewer'], description: 'Роль' }, age: { type: 'integer', minimum: 16, maximum: 100, description: 'Возраст' } } },
+      Error: { type: 'object', properties: { error: { type: 'string' }, message: { type: 'string' } } },
+      ValidationError: { type: 'object', properties: { error: { type: 'string' }, details: { type: 'array', items: { type: 'object' } } } },
+    },
+  },
+  paths: {
+    '/users': {
+      get: { summary: 'Список пользователей', description: 'Публичный метод — токен не требуется.', responses: { 200: { description: 'OK', content: { 'application/json': { example: [SEED_USERS[0]] } } } } },
+      post: { summary: 'Создать пользователя', security: [{ bearerAuth: [] }],
+        requestBody: { content: { 'application/json': { schema: { $ref: '#/components/schemas/UserInput' }, example: { name: 'Новый Пользователь', email: 'new@sprintlab.dev', role: 'editor', age: 24 } } } },
+        responses: { 201: { description: 'Created', content: { 'application/json': { example: { id: 7, name: 'Новый Пользователь', email: 'new@sprintlab.dev', role: 'editor', age: 24, createdAt: '2026-12-12T10:00:00.000Z', updatedAt: null } } } },
+          400: errRes('Bad Request', 'Некорректный JSON в теле запроса'), 401: errRes('Unauthorized', 'Заголовок Authorization отсутствует'),
+          409: errRes('Conflict', 'Пользователь с таким email уже существует'),
+          422: { description: 'Validation Failed', content: { 'application/json': { example: { error: 'Validation Failed', details: [{ path: 'email', message: 'Некорректный email' }] } } } } } },
+    },
+    '/users/{id}': {
+      parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' }, description: 'ID пользователя' }],
+      get: { summary: 'Пользователь по ID', responses: { 200: { description: 'OK', content: { 'application/json': { example: SEED_USERS[0] } } }, 404: errRes('Not Found', 'Пользователь не найден') } },
+      put: { summary: 'Обновить пользователя (полная замена)', security: [{ bearerAuth: [] }],
+        requestBody: { content: { 'application/json': { schema: { $ref: '#/components/schemas/UserInput' }, example: { name: 'Анна Соколова', email: 'anna@sprintlab.dev', role: 'admin', age: 30 } } } },
+        responses: { 200: { description: 'OK', content: { 'application/json': { example: { ...SEED_USERS[0], age: 30 } } } },
+          400: errRes('Bad Request', 'Некорректный JSON в теле запроса'), 401: errRes('Unauthorized', 'Неверный Bearer-токен'),
+          404: errRes('Not Found', 'Пользователь не найден'), 409: errRes('Conflict', 'Email занят другим пользователем'),
+          422: { description: 'Validation Failed', content: { 'application/json': { example: { error: 'Validation Failed', details: [{ path: 'name', message: 'Минимум 2 символа' }] } } } } } },
+      delete: { summary: 'Удалить пользователя', security: [{ bearerAuth: [] }],
+        responses: { 204: { description: 'No Content — удалено' }, 401: errRes('Unauthorized', 'Заголовок Authorization отсутствует'), 404: errRes('Not Found', 'Пользователь не найден') } },
+    },
+  },
+};
+
+/* ══════════════════════ звук ══════════════════════ */
+function soundEngine() {
+  let ctx = null;
+  const tone = (f, dur, type, when, vol) => {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!ctx) ctx = new AC();
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + when;
+    o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + dur + 0.05);
+  };
+  return (name) => {
+    try {
+      if (name === 'tick') tone(880, 0.07, 'triangle', 0, 0.04);
+      else if (name === 'done') { tone(660, 0.09, 'sine', 0, 0.05); tone(990, 0.12, 'sine', 0.08, 0.05); }
+      else if (name === 'del') tone(170, 0.14, 'sine', 0, 0.05);
+      else if (name === 'err') { tone(220, 0.1, 'sawtooth', 0, 0.025); tone(160, 0.14, 'sawtooth', 0.07, 0.025); }
+    } catch (_) {}
+  };
+}
+
+/* ══════════════════════ Alpine ══════════════════════ */
+document.addEventListener('alpine:init', () => {
+  const play = soundEngine();
+  const p = load(K_PREFS, {});
+  let toastId = 0;
+
+  Alpine.store('ui', {
+    tab: 'tasks', theme: p.theme || 'dark', soundOn: p.sound !== false, mode: 'checking', locked: false, toasts: [],
+    init() { document.documentElement.setAttribute('data-theme', this.theme); },
+    toggleTheme() { this.theme = this.theme === 'dark' ? 'light' : 'dark'; document.documentElement.setAttribute('data-theme', this.theme); prefs({ theme: this.theme }); },
+    toggleSound() { this.soundOn = !this.soundOn; prefs({ sound: this.soundOn }); if (this.soundOn) play('tick'); },
+    sfx(n) { if (this.soundOn) play(n); },
+    setTab(t) { this.tab = t; window.dispatchEvent(new Event('app:escape')); },
+    notify(type, msg, o = {}) {
+      const id = ++toastId, timeout = o.timeout || 5000;
+      this.toasts.push({ id, type, msg, action: o.action || null, run: o.run || null, timeout });
+      setTimeout(() => this.dismiss(id), timeout);
+    },
+    dismiss(id) { this.toasts = this.toasts.filter((t) => t.id !== id); },
+    act(t) { if (t.run) t.run(); this.dismiss(t.id); },
+  });
+  const UI = () => Alpine.store('ui');
+
+  /* ───────── №26 · задачи ───────── */
+  Alpine.data('tasks', () => ({
+    items: [], filter: 'all', q: '', sort: 'manual', density: load(K_PREFS, {}).density || 'cozy',
+    sel: [], removing: [], flashId: null, recentId: null,
+    views: load(K_VIEWS, []), viewName: '', viewsOpen: false,
+    modal: { open: false, mode: 'create', id: null },
+    form: { title: '', desc: '', priority: 'medium', due: '', tags: '' },
+    errors: {}, tried: false, shake: false,
+    drawer: { open: false, id: null },
+    drag: { id: null, over: null, pos: 'before' },
+    warned: false,
+
+    init() {
+      const stored = load(K_TASKS, null);
+      this.items = Array.isArray(stored) ? stored : seedTasks();
+      if (!Array.isArray(stored)) this.persist();
+      this.$watch('items', () => this.persist());
+      this.$watch('density', (v) => prefs({ density: v }));
+      window.addEventListener('app:escape', () => { this.closeModal(); this.closeDrawer(); this.viewsOpen = false; });
+      window.addEventListener('app:new', () => { if (!this.modal.open && !this.drawer.open) this.openCreate(); });
+      window.addEventListener('app:search', () => this.$refs.search && this.$refs.search.focus());
+    },
+    persist() {
+      if (!save(K_TASKS, this.items) && !this.warned) { this.warned = true; UI().notify('error', 'localStorage недоступен — данные не сохраняются'); }
+    },
+    persistViews() { save(K_VIEWS, this.views); },
+
+    get visible() {
+      let a = this.items.filter((t) => this.filter === 'all' || (this.filter === 'active' ? !t.completed : t.completed));
+      const q = this.q.trim().toLowerCase();
+      if (q) a = a.filter((t) => (t.title + ' ' + (t.desc || '') + ' ' + (t.tags || []).join(' ')).toLowerCase().includes(q));
+      const dk = (t) => (t.due ? Date.parse(t.due) : Infinity);
+      if (this.sort === 'due') a.sort((x, y) => dk(x) - dk(y) || PW[y.priority] - PW[x.priority]);
+      else if (this.sort === 'priority') a.sort((x, y) => PW[y.priority] - PW[x.priority] || dk(x) - dk(y));
+      else if (this.sort === 'created') a.sort((x, y) => Date.parse(y.createdAt) - Date.parse(x.createdAt));
+      else if (this.sort === 'alpha') a.sort((x, y) => x.title.localeCompare(y.title, 'ru'));
+      return a;
+    },
+    get counts() { const d = this.items.filter((t) => t.completed).length; return { all: this.items.length, active: this.items.length - d, done: d }; },
+    get stats() {
+      const total = this.items.length, done = this.counts.done, today = dayISO(0);
+      return { total, done, active: total - done, percent: total ? Math.round((done / total) * 100) : 0,
+        overdue: this.items.filter((t) => !t.completed && t.due && t.due < today).length,
+        dueToday: this.items.filter((t) => !t.completed && t.due === today).length };
+    },
+    get activity() {
+      const n = new Date(), days = [];
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(n.getFullYear(), n.getMonth(), n.getDate() - i), key = dayKey(d);
+        days.push({ key, n: this.items.filter((t) => t.completedAt && dayKey(new Date(t.completedAt)) === key).length,
+          label: d.toLocaleDateString('ru-RU', { weekday: 'short' }), date: d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }), hue: ACT_HUES[6 - i] });
+      }
+      return { days, max: Math.max(1, ...days.map((d) => d.n)), total: days.reduce((s, d) => s + d.n, 0) };
+    },
+    get dist() {
+      const total = this.items.length || 1;
+      const segs = ['high', 'medium', 'low'].map((k) => {
+        const n = this.items.filter((t) => t.priority === k).length;
+        return { key: k, label: PM[k].label, n, pct: (n / total) * 100, hue: PM[k].hue };
+      });
+      return { segs };
+    },
+    get drawerItem() { return this.items.find((t) => t.id === this.drawer.id) || null; },
+    get allVisibleSelected() { const v = this.visible; return v.length > 0 && v.every((t) => this.sel.includes(t.id)); },
+    get activeView() { return this.views.find((v) => v.filter === this.filter && v.q === this.q && v.sort === this.sort) || null; },
+    get formTags() { return parseTags(this.form.tags); },
+
+    prio(k) { return PM[k] || PM.medium; },
+    tagHue, due: dueInfo, fmt, plural,
+
+    openCreate() {
+      this.form = { title: '', desc: '', priority: 'medium', due: '', tags: '' };
+      this.errors = {}; this.tried = false;
+      this.modal = { open: true, mode: 'create', id: null };
+      UI().locked = true;
+      this.$nextTick(() => this.$refs.fTitle && this.$refs.fTitle.focus());
+    },
+    openEdit(t) {
+      this.form = { title: t.title, desc: t.desc, priority: t.priority, due: t.due, tags: (t.tags || []).join(', ') };
+      this.errors = {}; this.tried = false;
+      this.modal = { open: true, mode: 'edit', id: t.id };
+      UI().locked = true;
+      this.$nextTick(() => this.$refs.fTitle && this.$refs.fTitle.focus());
+    },
+    closeModal() { if (!this.modal.open) return; this.modal.open = false; UI().locked = false; },
+    live() { if (this.tried) this.errors = validateTask(this.form).errors; },
+    submit() {
+      this.tried = true;
+      const r = validateTask(this.form);
+      this.errors = r.errors;
+      if (!r.ok) { this.shake = true; setTimeout(() => (this.shake = false), 450); UI().sfx('err'); return; }
+      const ts = nowISO();
+      if (this.modal.mode === 'create') {
+        const t = { id: uid(), ...r.value, completed: false, createdAt: ts, updatedAt: ts, completedAt: null };
+        this.items.unshift(t);
+        this.recentId = t.id; setTimeout(() => (this.recentId = null), 1400);
+        UI().notify('success', 'Задача «' + trunc(t.title) + '» создана');
+      } else {
+        const t = this.items.find((x) => x.id === this.modal.id);
+        if (t) Object.assign(t, r.value, { updatedAt: ts });
+        UI().notify('success', 'Изменения сохранены');
+      }
+      UI().sfx('tick');
+      this.closeModal();
+    },
+    toggleDone(id) {
+      const t = this.items.find((x) => x.id === id); if (!t) return;
+      t.completed = !t.completed;
+      t.completedAt = t.completed ? nowISO() : null;
+      t.updatedAt = nowISO();
+      if (t.completed) { this.flashId = id; setTimeout(() => (this.flashId = null), 700); UI().sfx('done'); }
+      else UI().sfx('tick');
+    },
+    remove(id) {
+      if (this.removing.includes(id)) return;
+      const t = this.items.find((x) => x.id === id); if (!t) return;
+      if (this.drawer.id === id) this.closeDrawer();
+      this.removing.push(id);
+      setTimeout(() => {
+        const i = this.items.findIndex((x) => x.id === id);
+        this.removing = this.removing.filter((r) => r !== id);
+        if (i < 0) return;
+        const [item] = this.items.splice(i, 1);
+        this.sel = this.sel.filter((s) => s !== id);
+        UI().sfx('del');
+        UI().notify('warn', 'Задача «' + trunc(item.title) + '» удалена', {
+          action: 'Отменить', timeout: 8000,
+          run: () => { this.items.splice(Math.min(i, this.items.length), 0, item); UI().sfx('tick'); },
+        });
+      }, 260);
+    },
+    toggleSel(id) { this.sel = this.sel.includes(id) ? this.sel.filter((s) => s !== id) : [...this.sel, id]; },
+    selectAll() {
+      const ids = this.visible.map((t) => t.id);
+      this.sel = this.allVisibleSelected ? this.sel.filter((s) => !ids.includes(s)) : [...new Set([...this.sel, ...ids])];
+    },
+    bulkDone(state) {
+      const ts = nowISO(); let n = 0;
+      this.items.forEach((t) => { if (this.sel.includes(t.id) && t.completed !== state) { t.completed = state; t.completedAt = state ? ts : null; t.updatedAt = ts; n++; } });
+      UI().notify('success', (state ? 'Завершено: ' : 'Возвращено в работу: ') + n + ' ' + plural(n));
+      UI().sfx(state ? 'done' : 'tick');
+      this.sel = [];
+    },
+    bulkRemove() {
+      const ids = [...this.sel];
+      const batch = ids.map((id) => ({ item: this.items.find((t) => t.id === id), i: this.items.findIndex((t) => t.id === id) })).filter((b) => b.item).sort((a, b) => a.i - b.i);
+      if (!batch.length) return;
+      if (ids.includes(this.drawer.id)) this.closeDrawer();
+      this.removing.push(...ids);
+      setTimeout(() => {
+        for (let k = batch.length - 1; k >= 0; k--) this.items.splice(batch[k].i, 1);
+        this.removing = this.removing.filter((r) => !ids.includes(r));
+        this.sel = [];
+        UI().sfx('del');
+        UI().notify('warn', 'Удалено: ' + batch.length + ' ' + plural(batch.length), {
+          action: 'Отменить', timeout: 8000,
+          run: () => { batch.forEach((b) => this.items.splice(Math.min(b.i, this.items.length), 0, b.item)); UI().sfx('tick'); },
+        });
+      }, 260);
+    },
+    openDrawer(t) { this.drawer = { open: true, id: t.id }; UI().locked = true; },
+    closeDrawer() { if (!this.drawer.open) return; this.drawer.open = false; UI().locked = false; },
+    saveView() {
+      const name = this.viewName.trim();
+      if (!name) { UI().notify('error', 'Введите название вида'); return; }
+      this.views.push({ id: uid(), name, filter: this.filter, q: this.q, sort: this.sort });
+      this.persistViews(); this.viewName = ''; this.viewsOpen = false;
+      UI().notify('success', 'Вид «' + name + '» сохранён');
+    },
+    applyView(v) { this.filter = v.filter; this.q = v.q; this.sort = v.sort; },
+    deleteView(id) { this.views = this.views.filter((v) => v.id !== id); this.persistViews(); },
+    dragStart(t, e) {
+      this.drag.id = t.id;
+      try { e.dataTransfer.setData('text/plain', t.id); e.dataTransfer.effectAllowed = 'move'; } catch (_) {}
+      if (this.sort !== 'manual') {
+        const ids = this.visible.map((x) => x.id);
+        const rest = this.items.filter((x) => !ids.includes(x.id));
+        this.items = [...ids.map((id) => this.items.find((x) => x.id === id)), ...rest];
+        this.sort = 'manual';
+      }
+    },
+    dragOver(t, e) {
+      if (!this.drag.id || this.drag.id === t.id) { this.drag.over = null; return; }
+      const r = e.currentTarget.getBoundingClientRect();
+      this.drag.over = t.id;
+      this.drag.pos = e.clientY - r.top < r.height / 2 ? 'before' : 'after';
+      try { e.dataTransfer.dropEffect = 'move'; } catch (_) {}
+    },
+    drop(t) {
+      const from = this.items.findIndex((x) => x.id === this.drag.id);
+      if (from < 0 || t.id === this.drag.id) return this.dragEnd();
+      const [item] = this.items.splice(from, 1);
+      let to = this.items.findIndex((x) => x.id === t.id);
+      if (this.drag.pos === 'after') to++;
+      this.items.splice(to, 0, item);
+      this.sort = 'manual';
+      this.dragEnd();
+      UI().sfx('tick');
+    },
+    dragEnd() { this.drag = { id: null, over: null, pos: 'before' }; },
+  }));
+
+  /* ───────── №27 · Users API ───────── */
+  Alpine.data('users', () => ({
+    TOKEN, mode: 'checking', list: [], loading: true, q: '', role: 'all', sort: 'created',
+    auth: { token: TOKEN, send: true, show: false },
+    modal: { open: false, mode: 'create', id: null },
+    form: { name: '', email: '', role: 'viewer', age: '' },
+    errors: {}, tried: false, shake: false,
+    drawer: { open: false, id: null }, removing: [], recentId: null,
+    sb: { method: 'GET', path: '/users', body: '', resp: null, busy: false, noAuth: false },
+    log: [], seq: 0, demo: demoServer(),
+    presets: [
+      { label: 'GET /users', method: 'GET', path: '/users' },
+      { label: 'GET /users/1', method: 'GET', path: '/users/1' },
+      { label: 'POST /users', method: 'POST', path: '/users', body: JSON.stringify({ name: 'Новый Пользователь', email: 'new@sprintlab.dev', role: 'editor', age: 24 }, null, 2) },
+      { label: 'PUT /users/1', method: 'PUT', path: '/users/1', body: JSON.stringify({ name: 'Анна Соколова', email: 'anna@sprintlab.dev', role: 'admin', age: 30 }, null, 2) },
+      { label: 'DELETE /users/6', method: 'DELETE', path: '/users/6' },
+      { label: '401 · без токена', method: 'POST', path: '/users', body: JSON.stringify({ name: 'Без Токена', email: 'noauth@sprintlab.dev', role: 'viewer' }, null, 2), noAuth: true, warn: true },
+      { label: '422 · плохой email', method: 'POST', path: '/users', body: JSON.stringify({ name: 'X', email: 'not-an-email', role: 'hacker' }, null, 2), warn: true },
+      { label: '409 · занятый email', method: 'POST', path: '/users', body: JSON.stringify({ name: 'Дубликат', email: 'anna@sprintlab.dev', role: 'viewer' }, null, 2), warn: true },
+      { label: '404 · /users/9999', method: 'GET', path: '/users/9999', warn: true },
+      { label: '400 · битый JSON', method: 'POST', path: '/users', body: '{name: oops}', warn: true },
+    ],
+
+    async init() {
+      window.addEventListener('app:escape', () => { this.closeModal(); this.closeDrawer(); });
+      window.addEventListener('app:try', (e) => {
+        const d = e.detail || {};
+        this.sb.method = d.method || 'GET'; this.sb.path = d.path || '/users'; this.sb.body = d.body || ''; this.sb.noAuth = false;
+        this.$nextTick(() => this.$refs.sbPath && this.$refs.sbPath.focus());
+      });
+      await this.detect();
+      await this.refresh();
+    },
+    setMode(m) { this.mode = m; UI().mode = m; },
+    async detect() {
+      if (!/^https?:$/.test(location.protocol)) return this.setMode('embedded');
+      try {
+        const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 1000);
+        const res = await fetch('/health', { signal: ctl.signal, cache: 'no-store' });
+        clearTimeout(timer);
+        const j = await res.json();
+        this.setMode(j && j.service === 'sprintlab-users' && j.mode === 'express' ? 'live' : 'embedded');
+      } catch (_) { this.setMode('embedded'); }
+    },
+    async request(method, path, o = {}) {
+      const send = o.auth === false ? false : this.auth.send;
+      let out;
+      if (this.mode === 'live') {
+        try {
+          const headers = { 'Content-Type': 'application/json' };
+          if (send && this.auth.token) headers.Authorization = 'Bearer ' + this.auth.token;
+          const hasBody = method !== 'GET' && method !== 'DELETE' && o.body !== undefined;
+          const t0 = performance.now();
+          const res = await fetch(path, { method, headers, body: hasBody ? (typeof o.body === 'string' ? o.body : JSON.stringify(o.body)) : undefined });
+          const ms = Math.round((performance.now() - t0) * 10) / 10;
+          out = { status: res.status, data: res.status === 204 ? null : await res.json().catch(() => null), ms };
+        } catch (_) {
+          this.setMode('embedded');
+          UI().notify('warn', 'Express недоступен — переключаюсь на встроенный сервер');
+          out = await this.demo.handle(method, path, { body: o.body, token: this.auth.token, send });
+        }
+      } else out = await this.demo.handle(method, path, { body: o.body, token: this.auth.token, send });
+      this.pushLog(method, path, out);
+      return out;
+    },
+    pushLog(method, path, out) {
+      this.log.push({ id: ++this.seq, method, path, status: out.status, ms: out.ms, bytes: out.data ? JSON.stringify(out.data).length : 0 });
+      if (this.log.length > 200) this.log.splice(0, this.log.length - 200);
+      this.$nextTick(() => { const el = this.$refs.console; if (el) el.scrollTop = el.scrollHeight; });
+    },
+    stClass(s) { return s < 300 ? 's2' : s < 500 ? 's4' : 's5'; },
+    get visible() {
+      let a = this.list.slice();
+      if (this.role !== 'all') a = a.filter((u) => u.role === this.role);
+      const q = this.q.trim().toLowerCase();
+      if (q) a = a.filter((u) => (u.name + ' ' + u.email).toLowerCase().includes(q));
+      if (this.sort === 'name') a.sort((x, y) => x.name.localeCompare(y.name, 'ru'));
+      else if (this.sort === 'role') a.sort((x, y) => x.role.localeCompare(y.role) || x.name.localeCompare(y.name, 'ru'));
+      else a.sort((x, y) => y.id - x.id);
+      return a;
+    },
+    get drawerUser() { return this.list.find((u) => u.id === this.drawer.id) || null; },
+    get authState() {
+      if (!this.auth.send || !this.auth.token) return { label: 'Гость · без токена', tone: 'b-slate' };
+      return this.auth.token === TOKEN ? { label: 'Авторизован', tone: 'b-lime' } : { label: 'Токен задан', tone: 'b-cyan' };
+    },
+    avatar(u) { const c = AVA[u.id % AVA.length]; return 'linear-gradient(135deg,' + c[0] + ',' + c[1] + ')'; },
+    initials(u) { return u.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase(); },
+    fmt, hl,
+    async refresh() {
+      this.loading = true;
+      const r = await this.request('GET', '/users');
+      if (r.status === 200 && Array.isArray(r.data)) this.list = r.data;
+      this.loading = false;
+    },
+    openCreate() {
+      this.form = { name: '', email: '', role: 'viewer', age: '' }; this.errors = {}; this.tried = false;
+      this.modal = { open: true, mode: 'create', id: null }; UI().locked = true;
+      this.$nextTick(() => this.$refs.uName && this.$refs.uName.focus());
+    },
+    openEdit(u) {
+      this.form = { name: u.name, email: u.email, role: u.role, age: u.age != null ? String(u.age) : '' };
+      this.errors = {}; this.tried = false;
+      this.modal = { open: true, mode: 'edit', id: u.id }; UI().locked = true;
+      this.$nextTick(() => this.$refs.uName && this.$refs.uName.focus());
+    },
+    closeModal() { if (!this.modal.open) return; this.modal.open = false; UI().locked = false; },
+    openDrawer(u) { this.drawer = { open: true, id: u.id }; UI().locked = true; },
+    closeDrawer() { if (!this.drawer.open) return; this.drawer.open = false; UI().locked = false; },
+    live() { if (this.tried) this.errors = validateUser(this.form).errors; },
+    fail() { this.shake = true; setTimeout(() => (this.shake = false), 450); UI().sfx('err'); },
+    serverErrors(r) {
+      if (r.status === 422 && r.data && r.data.details) { this.errors = {}; r.data.details.forEach((d) => (this.errors[d.path] = d.message)); this.fail(); }
+      else if (r.status === 409) { this.errors = { email: (r.data && r.data.message) || 'Email уже занят' }; this.fail(); }
+      else if (r.status === 401) { UI().notify('error', '401 · проверьте Bearer-токен в панели аутентификации'); UI().sfx('err'); }
+      else { UI().notify('error', (r.data && (r.data.message || r.data.error)) || 'Ошибка ' + r.status); UI().sfx('err'); }
+    },
+    async submit() {
+      this.tried = true;
+      const v = validateUser(this.form);
+      this.errors = v.errors;
+      if (!v.ok) return this.fail();
+      const create = this.modal.mode === 'create';
+      const r = create ? await this.request('POST', '/users', { body: v.value }) : await this.request('PUT', '/users/' + this.modal.id, { body: v.value });
+      if (r.status === 201) {
+        this.list.unshift(r.data);
+        this.recentId = r.data.id; setTimeout(() => (this.recentId = null), 1400);
+        UI().notify('success', 'Пользователь «' + r.data.name + '» создан · 201'); UI().sfx('tick'); this.closeModal();
+      } else if (r.status === 200) {
+        const i = this.list.findIndex((u) => u.id === this.modal.id);
+        if (i >= 0) this.list.splice(i, 1, r.data);
+        UI().notify('success', 'Пользователь обновлён · 200'); UI().sfx('tick'); this.closeModal();
+      } else this.serverErrors(r);
+    },
+    async remove(u) {
+      if (this.removing.includes(u.id)) return;
+      if (this.drawer.id === u.id) this.closeDrawer();
+      const i = this.list.findIndex((x) => x.id === u.id);
+      this.removing.push(u.id);
+      await sleep(240);
+      this.removing = this.removing.filter((r) => r !== u.id);
+      this.list.splice(i, 1);
+      const r = await this.request('DELETE', '/users/' + u.id);
+      if (r.status !== 204 && r.status !== 200) {
+        this.list.splice(Math.min(i, this.list.length), 0, u);
+        UI().notify('error', 'Удаление не выполнено · ' + r.status + ' — строка восстановлена'); UI().sfx('err');
+        return;
+      }
+      UI().sfx('del');
+      UI().notify('warn', 'DELETE /users/' + u.id + ' · 204 — «' + u.name + '» удалён', {
+        action: 'Вернуть', timeout: 8000,
+        run: async () => {
+          const back = await this.request('POST', '/users', { body: { name: u.name, email: u.email, role: u.role, ...(u.age != null ? { age: u.age } : {}) } });
+          if (back.status === 201) { this.list.unshift(back.data); UI().notify('success', 'Пользователь восстановлен · новый id ' + back.data.id); }
+          else UI().notify('error', 'Не удалось восстановить · ' + back.status);
+        },
+      });
+    },
+    fill(p) {
+      this.sb.method = p.method; this.sb.path = p.path; this.sb.body = p.body || ''; this.sb.noAuth = !!p.noAuth;
+      this.send();
+    },
+    async send() {
+      if (this.sb.busy) return;
+      this.sb.busy = true; this.sb.resp = null;
+      const method = this.sb.method, path = this.sb.path.trim() || '/users';
+      const hasBody = method === 'POST' || method === 'PUT';
+      const r = await this.request(method, path, { body: hasBody && this.sb.body !== '' ? this.sb.body : undefined, auth: this.sb.noAuth ? false : true });
+      this.sb.noAuth = false;
+      this.sb.resp = { status: r.status, ms: r.ms, html: hl(r.data), label: method + ' ' + path };
+      this.sb.busy = false;
+      UI().sfx(r.status < 300 ? 'tick' : 'err');
+      if ((hasBody || method === 'DELETE') && r.status < 300) this.refresh();
+    },
+  }));
+
+  /* ───────── docs ───────── */
+  Alpine.data('docs', () => ({
+    spec: SPEC, open: {},
+    async init() {
+      if (!/^https?:$/.test(location.protocol)) return;
+      try {
+        const r = await fetch('/openapi.json', { cache: 'no-store' });
+        if (r.ok) { const j = await r.json(); if (j && j.paths) this.spec = j; }
+      } catch (_) {}
+    },
+    get endpoints() {
+      const out = [];
+      Object.entries(this.spec.paths).forEach(([path, ops]) => {
+        const params = ops.parameters || [];
+        ['get', 'post', 'put', 'delete'].forEach((m) => { if (ops[m]) out.push({ path, method: m, op: ops[m], params, key: m + ':' + path }); });
+      });
+      return out;
+    },
+    get schemaNames() { return Object.keys(this.spec.components.schemas); },
+    secured(op) { return Array.isArray(op.security) && op.security.length > 0; },
+    bodySchema(op) {
+      const s = op.requestBody && op.requestBody.content['application/json'].schema;
+      return s && s.$ref ? s.$ref.split('/').pop() : null;
+    },
+    bodyExample(op) { return op.requestBody ? op.requestBody.content['application/json'].example : null; },
+    rows(name) {
+      const s = name && this.spec.components.schemas[name]; if (!s) return [];
+      const req = s.required || [];
+      return Object.entries(s.properties || {}).map(([field, pr]) => {
+        const rules = [];
+        if (pr.minLength != null) rules.push('min ' + pr.minLength);
+        if (pr.maxLength != null) rules.push('max ' + pr.maxLength);
+        if (pr.minimum != null) rules.push('≥ ' + pr.minimum);
+        if (pr.maximum != null) rules.push('≤ ' + pr.maximum);
+        if (pr.enum) rules.push(pr.enum.join(' | '));
+        if (pr.format) rules.push(pr.format);
+        return { field, type: pr.type + (pr.nullable ? ' · null' : ''), required: req.includes(field), rules: rules.join(', ') };
+      });
+    },
+    codes(op) { return Object.keys(op.responses); },
+    sample(e) {
+      const pick = e.op.responses[e.method === 'post' ? '201' : '200'] || e.op.responses['422'];
+      const c = pick && pick.content && pick.content['application/json'];
+      return c && c.example ? JSON.stringify(c.example, null, 2) : '';
+    },
+    base() { return /^https?:$/.test(location.protocol) ? location.origin : 'http://localhost:3000'; },
+    curl(e) {
+      const l = ['curl -X ' + e.method.toUpperCase() + ' ' + this.base() + e.path.replace('{id}', '1')];
+      if (this.secured(e.op)) l.push('  -H "Authorization: Bearer ' + TOKEN + '"');
+      const ex = this.bodyExample(e.op);
+      if (ex) { l.push('  -H "Content-Type: application/json"'); l.push("  -d '" + JSON.stringify(ex) + "'"); }
+      return l.join(' \\\n');
+    },
+    copy(text) {
+      const ok = () => UI().notify('success', 'cURL скопирован в буфер обмена');
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok).catch(() => this.fallback(text, ok));
+      else this.fallback(text, ok);
+    },
+    fallback(text, ok) {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.left = '-9999px';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); ok(); } catch (_) { UI().notify('error', 'Не удалось скопировать'); }
+      ta.remove();
+    },
+    tryIt(e) {
+      const ex = this.bodyExample(e.op);
+      UI().setTab('api');
+      setTimeout(() => window.dispatchEvent(new CustomEvent('app:try', { detail: { method: e.method.toUpperCase(), path: e.path.replace('{id}', '1'), body: ex ? JSON.stringify(ex, null, 2) : '' } })), 60);
+    },
+    download() {
+      const blob = new Blob([JSON.stringify(this.spec, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'openapi.json'; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      UI().notify('info', 'Спецификация сохранена: openapi.json');
+    },
+  }));
+
+  /* ───────── оболочка и горячие клавиши ───────── */
+  Alpine.data('shell', () => ({
+    init() {
+      document.addEventListener('keydown', (e) => {
+        const ui = UI();
+        if (e.key === 'Escape') { window.dispatchEvent(new Event('app:escape')); return; }
+        const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
+        if (typing || ui.locked || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key === 'n' || e.key === 'т') { if (ui.tab === 'tasks') { e.preventDefault(); window.dispatchEvent(new Event('app:new')); } }
+        else if (e.key === '/') { if (ui.tab === 'tasks') { e.preventDefault(); window.dispatchEvent(new Event('app:search')); } }
+        else if (e.key === '1') ui.setTab('tasks');
+        else if (e.key === '2') ui.setTab('api');
+        else if (e.key === '3') ui.setTab('docs');
+      });
+    },
+  }));
+});
+</script>
+</body>
+</html>
